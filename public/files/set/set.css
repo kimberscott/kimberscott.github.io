@@ -1,86 +1,82 @@
+:root {
+  --red: #e00000;
+  --green: #007a1c;
+  --purple: #9400d3;
+}
+
+* { box-sizing: border-box; }
+
 body {
-	background-color: gray;
-	font-size: large;
-	font-weight: bold;
+  margin: 0;
+  padding: 0.75rem;
+  background: gray;
+  font: bold 1.1rem/1.4 system-ui, sans-serif;
 }
 
-table{
-	clear: left;
-	text-align:right;
-	margin:2px;
+main {
+  width: fit-content;
+  max-width: 100%;
 }
 
-td{
-	font-size: x-large;
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.bar button { padding: 0.35rem 0.7rem; font-size: 1rem; }
+.bar output { display: block; font-size: 1.5rem; }
+.bar div:last-child { text-align: right; }
+
+#board {
+  --gap: clamp(0.3rem, 2vw, 0.65rem);
+  --card-width: min(5.1rem, (100vw - 1.5rem - (var(--columns) - 1) * var(--gap)) / var(--columns));
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: var(--card-width);
+  gap: var(--gap);
+  margin: 0.75rem 0;
 }
 
-div.container {
-height:100%;
-width:100%;}
+.card, .empty { aspect-ratio: 2 / 3; }
 
-.match_game_width{
-	text-align: right;
-	margin:0px;
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6%;
+  padding: 0;
+  border: 1px solid black;
+  border-radius: 0;
+  background: white;
 }
-.match_game_width tr *:first-child{
-	text-align: left;
-}
+.card svg { width: 72%; overflow: visible; }
+.card path { stroke-width: 2; stroke-linejoin: round; }
 
-h1 {
-	font-size:large;
-	clear:none;
+@media (hover: hover) {
+  .card:hover { background: #c3c5c9; }
 }
-button {
-	line-height: 1.5em;
-	margin:2px;
-}
+.card[aria-pressed='true'] { background: #969db3; }
+.paused .card { background: white; cursor: default; }
+.paused .card svg { visibility: hidden; }
 
-#game_map{
-	clear: both;
-	float: left;
-}
-#game_map .cell{
-	background-color: white;
-	cursor: pointer;
-	float: left;
-	border: 1px solid #000;
-	padding: 5px;
-	margin: 5px;
-	width: 70px;
-	height: 110px;
-	line-height: 60px;
-	font-size: 30px;
-	text-align: center;
-}
-.clear{
-	clear: both;
-	line-height: 0px;
-}
+.red path { stroke: var(--red); fill: var(--red); }
+.green path { stroke: var(--green); fill: var(--green); }
+.purple path { stroke: var(--purple); fill: var(--purple); }
+.red.striped path { fill: url('#red-stripes'); }
+.green.striped path { fill: url('#green-stripes'); }
+.purple.striped path { fill: url('#purple-stripes'); }
+.card.open path { fill: none; }
 
-#game_map .disabled{
-	display:none;
-}
-#game_map .hover{
-	background: #C3C5C9;
-}
-#game_map .marked{
-	background: #969DB3;
-}
+.patterns { position: absolute; width: 0; height: 0; }
+.patterns path { stroke-width: 1.5; }
+#red-stripes path { stroke: var(--red); }
+#green-stripes path { stroke: var(--green); }
+#purple-stripes path { stroke: var(--purple); }
 
-#notaset {
-	color: red;
-	font-size: x-large;
-}
-
-.end_game{
-	display: none;
-}
-.timeout{
-	display: none;
-}
-
-.hint{
-	border: 1px solid red;
-}
-
-
+#message { min-height: 1.4em; margin: 0.5rem 0; }

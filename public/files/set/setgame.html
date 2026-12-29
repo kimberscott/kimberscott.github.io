@@ -1,37 +1,31 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-	<title>The Game of SET</title>
-	<link rel="stylesheet" href="set.css" type="text/css" />
-
-	<script type="text/javascript" src="jquery-1.7.2.js"></script>
-	<script type="text/javascript" src="jquery.shuffle.js" ></script>
-	<script type="text/javascript" src="setscript.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Game of SET</title>
+  <link rel="stylesheet" href="set.css">
+  <script type="module" src="game.js"></script>
 </head>
 <body>
-	<table class="match_game_width">
-		<tr>
-			<td><button id="restart">Restart</button></td>
-			<td><button id="three_more" class="align_game_right">Three more!</button></td>
-		</tr>
-	</table>
-	
-	<div id="game_map" class="clear">
-	</div>
-	
-	<table class="match_game_width">
-		<tr>
-			<th>Sets</th>
-			<th>Misses</th>
-		</tr>
-		<tr>
-			<td id="set_count">0</td>
-			<td id="miss_count">0</td>
-		</tr>
-	</table>
-	
-	<h1 id="notaset" class="timeout"> Timeout: that's not a set!
-	</h1>
-
+  <svg class="patterns" aria-hidden="true">
+    <defs>
+      <pattern id="red-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
+      <pattern id="green-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
+      <pattern id="purple-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
+    </defs>
+  </svg>
+  <main>
+    <div class="bar">
+      <button id="restart">Restart</button>
+      <button id="three_more">Three more!</button>
+    </div>
+    <div id="board" role="group" aria-label="Cards"></div>
+    <div class="bar">
+      <div>Sets <output id="set_count">0</output></div>
+      <div>Misses <output id="miss_count">0</output></div>
+    </div>
+    <p id="message" role="status"></p>
+  </main>
 </body>
 </html>
