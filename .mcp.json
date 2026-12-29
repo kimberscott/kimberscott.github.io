@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "bash",
+      "args": [
+        "-c",
+        ". \"$HOME/.nvm/nvm.sh\" --no-use && nvm exec --silent npx -y @playwright/mcp@0.0.88 --headless --isolated --output-dir .playwright-mcp"
+      ]
+    }
+  }
+}

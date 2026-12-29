@@ -1,0 +1,56 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = 'Kim Scott: software for data collection and analysis' } = Astro.props;
+const fullTitle = title ? `${title} - Kim Scott` : 'Kim Scott';
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const nav = [
+  ['Projects', '/projects/'],
+  ['Research', '/publications/'],
+  ['Teaching', '/teaching/'],
+  ['Personal', '/personal/'],
+  ['CV', '/cv/'],
+];
+const here = Astro.url.pathname.replace(/\/?$/, '/');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="google-site-verification" content="U9VK4TXXTNSpbFToNUfjLKrxFnOUOieKNtLIlUWLKVo" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="name" href="/">Kim Scott</a>
+      <nav aria-label="Main">
+        {nav.map(([label, href]) => (
+          <a href={href} aria-current={here === href ? 'page' : undefined}>{label}</a>
+        ))}
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer>
+      <a href="mailto:kimber.m.scott@gmail.com">Email</a>
+      <a href="https://github.com/kimberscott">GitHub</a>
+      <a href="https://twitter.com/kimblyscott">Twitter</a>
+      <a href="https://scholar.google.com/citations?user=AiYmXm4AAAAJ&hl=en">Google Scholar</a>
+      <a href="https://orcid.org/0000-0002-8356-3129">ORCID</a>
+    </footer>
+  </body>
+</html>

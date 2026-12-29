@@ -1,0 +1,87 @@
+---
+layout: ../layouts/Page.astro
+title: Research
+description: Research on infant cognition and online developmental studies
+---
+
+## Lookit: bringing developmental studies home
+
+<img src="/files/img/computerbaby.jpg" alt="toddler on the computer" class="research_thumbnail" />
+
+The Lookit website allows families to participate in developmental studies online using their own computer and webcam. Why put experiments online? We're looking to:
+
+- work with "real" (more representative) families - not just the folks who live near developmental labs and can come in on weekdays
+
+- enable more people to do rigorous developmental research - especially people with ideas that directly benefit kids and families, like early childhood educators
+
+- allow researchers to collect larger sample sizes when needed - for instance, to measure graded effects instead of just comparing A and B, or to make studies more robust and reproducible
+
+- improve retention in longitudinal studies, and make it possible to try out the sorts of intensive interventions that might really make a difference
+
+- observe more natural behavior in the home, rather than the "going on a special trip" behavior we see in the lab
+
+- accelerate work with special populations (for example, kids with rare developmental disorders, scattered across the world)
+
+- make it easier to share complete protocols and materials so that other scientists can understand and build on a finding
+
+Learn more or participate with your kids at [Lookit](https://lookit.mit.edu), view the source code on [GitHub](https://github.com/lookit/), or connect with us on [Facebook](https://www.facebook.com/lookit.mit.edu). 
+If you're interested in running your own research on the platform, please check out the [documentation](https://lookit.readthedocs.io/en/develop/researchers-start-here.html) to get started.
+
+### Automated gaze coding for developmental research
+
+The next bottleneck for running infant studies at scale is coding the data: a human needs to watch the collected video, generally at 1/10 - 1/2 speed depending on the desired granularity, to record where the infant is looking each frame. Algorithms for automated gaze coding from natural-light video (as opposed to measurements from specialized eyetracking hardware) are finally reaching the point where they could be productively adapted for developmental data collection. (Take a look at some examples of running OpenFace on webcam video of babies: [1](https://drive.google.com/open?id=1pkmLJ_ICEcuShy9SNTWguGRVRhTITdJp), [2](https://drive.google.com/open?id=1o5WKNCjYE58x6FcQ0NmK6B65TNZk7ro4).)
+
+## What's it like to be a baby?
+
+<img src="/files/img/newborn_remy.jpg" alt="newborn baby" class="research_thumbnail" />
+
+My more empirical work has focused on early conscious experience: for instance, how infants merge multiple representations of the same concept; understand the passage of time; and distinguish among imagery, memory, and perception.
+                    
+## Papers
+
+\*Sheskin, M., \*Scott, K., Mills, C. M., Bergelson, E., Bonawitz, E., Spelke, E. S., ... & Jara-Ettinger, J. (2020). Online Developmental Science to Foster Innovation, Access, and Impact. Trends in Cognitive Sciences. https://doi.org/10.1016/j.tics.2020.06.004 (<a href="https://www.sciencedirect.com/science/article/pii/S1364661320301455">full text</a>)
+
+Scott, K. M. (2019). Split-brain Babies? Differences in Representation of Bilaterally and Unilaterally Presented Visual Stimuli in Infancy. Frontiers in psychology, 9, 2758. (<a href="https://psyarxiv.com/mnfx8/">preprint</a>, <a href="https://www.frontiersin.org/articles/10.3389/fpsyg.2018.02758/full"> full text </a>).
+
+Scott, K. M., & Kline, M. (2019). Enabling confirmatory secondary data analysis by logging data checkout. Advances in Methods and Practices in Psychological Science, 2(1), 45-54.
+https://doi.org/10.1177/2515245918815849. (<a href="https://journals.sagepub.com/doi/full/10.1177/2515245918815849">full text</a>)
+
+Chouinard, B., Scott, K., and Cusack, R. (2019). Using automatic face analysis to score infant behaviour from video collected online. Infant Behavior and Development 54:1-12. https://doi.org/10.1016/j.infbeh.2018.11.004. (<a href="https://www.sciencedirect.com/science/article/pii/S0163638318301395">full text</a>)
+
+Scott, K. M. and Schulz, L. E. (2017). Lookit (part 1): a new online platform for developmental research. Open Mind 1(1):4-14. (<a href="https://www.mitpressjournals.org/doi/full/10.1162/OPMI_a_00002">full text</a>)
+
+Scott, K. M., Chu, J., and Schulz, L. E. (2017). Lookit (part 2): Assessing the viability of online developmental research, results from three case studies. Open Mind 1(1):15-29.
+(<a href="https://www.mitpressjournals.org/doi/abs/10.1162/OPMI_a_00001">full text</a>)
+
+Scott, K.M. & Schulz, L.E. (2014, July). Interhemispheric integration of visual concepts in infancy. Paper presented at the annual meeting of the Cognitive Science Society, Quebec City, Canada. (<a href="https://web.archive.org/web/20170829085243/https://mindmodeling.org/cogsci2014/papers/245/paper245.pdf">pdf</a>)
+
+Scott, K. M., Du, J., Lester, H. A., &amp; Masmanidis, S. C. (2012).  Variability of acute extracellular action potential measurements with  multisite silicon probes. <em>Journal of Neuroscience Methods</em> <b>211</b>(1), 22-30. 
+(<a href="/files/slides/Scott-JNeurosciMeth-2012.pdf">pdf</a>)
+                                               
+Moss, F. J., Imoukhuede, P. I., Scott, K., Hu, J., Jankowsky, J. L., Quick, M. W., &amp; Lester,  H. A. (2009). GABA transporter function, oligomerization state, and  anchoring: correlates with subcellularly resolved FRET. <em>The Journal of general physiology</em>, <em>134</em>(6), 489-521. (<a href="http://jgp.rupress.org/content/134/6/489.long">full text</a>)
+
+## Student papers
+
+PhD thesis: Online data collection for developmental research.  (<a href="https://thesiscommons.org/qjs9y">Thesis commons</a>)
+
+Undergraduate SURF paper: Effects of nicotine on neuronal firing patterns in human subthalamic nucleus (<a href="/files/slides/draft.pdf">pdf</a>, <a href="/files/slides/SURFtalkPerpallFinal.pdf">slides</a>)
+
+Undergraduate SURF paper: Detecting multiple oligomerization states by multidimensional analysis of FRET images (<a              href="/files/slides/KSFinalReportSURF09.pdf">pdf</a>, <a href="/files/slides/KSperpallSemi0910.pdf">slides</a>)
+
+## Media coverage
+
+[Society for Science and the Public: Babies, parenthood, and science (June 2018)](https://student.societyforscience.org/blog/doing-science/babies-parenthood-and-science)
+
+MITili blog: Q&A with MIT's Kim Scott in the Early Childhood Cognition Lab (December 2017; no longer online)
+
+[MIT Campaign: Better data on how babies learn (November 2016)](https://betterworld.mit.edu/better-data-babies-learn/)
+
+[Pacific Standard: The 30 top thinkers under 30 (March 2016)](https://psmag.com/social-justice/the-30-top-thinkers-under-30-kim-scott)
+
+[Science News, Growth Curve: Your baby can watch movies for science (June 2014)](https://www.sciencenews.org/blog/growth-curve/your-baby-can-watch-movies-science)
+
+[Parents Magazine: Parents Perspective (June 2014)](https://www.parents.com/parents-magazine/parents-perspective/participate-in-mit-research-from-your-couch/)
+
+[MIT News: MIT launches online lab to study early childhood learning (June 2014)](http://news.mit.edu/2014/mit-launches-online-lab-early-childhood-learning-lookit)
+
+[Boston Magazine: MIT launches a new online lab (June 2014)](http://www.bostonmagazine.com/health/blog/2014/06/19/new-mit-lab/)

@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base>
+  <div class="intro">
+    <img src="/images/kimandremy.png" alt="Kim Scott" width="324" height="324" />
+    <div>
+      <h1>Kim Scott</h1>
+      <p>
+        I'm currently a software engineer at <a href="https://formenergy.com/">Form Energy</a>, which is
+        working towards a 100% renewable electric grid by developing long-duration energy storage. I develop
+        tools for researchers to access and analyze data from experiments on batteries.
+      </p>
+      <p>
+        Until 2021, I was a research scientist in the <a href="http://eccl.mit.edu/">Early Childhood Cognition
+        Lab</a> at <a href="https://www.mit.edu/">MIT</a>. I developed and ran the online platform for doing
+        behavioral research with children <a href="https://lookit.mit.edu/">Lookit</a>.
+      </p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 11rem;
+    gap: 2.5rem;
+    align-items: start;
+  }
+  .intro img {
+    order: 1;
+    width: 100%;
+    height: auto;
+    border-radius: 0.6rem;
+  }
+  @media (max-width: 38rem) {
+    .intro { grid-template-columns: 1fr; gap: 1.25rem; }
+    .intro img { order: 0; width: 8rem; }
+  }
+</style>
