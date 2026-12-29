@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Music Match</title>
+  <meta name="description" content="Listen to a short tune and find the notation that matches it.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Music Match</h1>
+    <form id="settings">
+      <fieldset class="segments">
+        <legend>Listen for</legend>
+        <label><input type="radio" name="mode" value="pitch"><span>Pitch</span></label>
+        <label><input type="radio" name="mode" value="rhythm"><span>Rhythm</span></label>
+        <label><input type="radio" name="mode" value="both"><span>Both</span></label>
+      </fieldset>
+      <details id="more">
+        <summary>Difficulty and playback <span id="level_note"></span></summary>
+        <div class="options">
+          <div class="level">
+            <label for="pitch_level">Pitch level</label>
+            <select id="pitch_level" name="pitchLevel" aria-describedby="pitch_help">
+              <option>1</option><option>2</option><option>3</option><option>4</option>
+            </select>
+            <p id="pitch_help"></p>
+          </div>
+          <div class="level">
+            <label for="rhythm_level">Rhythm level</label>
+            <select id="rhythm_level" name="rhythmLevel" aria-describedby="rhythm_help">
+              <option>1</option><option>2</option><option>3</option><option>4</option>
+            </select>
+            <p id="rhythm_help"></p>
+          </div>
+          <fieldset class="segments">
+            <legend>Speed</legend>
+            <label><input type="radio" name="speed" value="1"><span>Normal</span></label>
+            <label><input type="radio" name="speed" value="0.75"><span>Slow</span></label>
+            <label><input type="radio" name="speed" value="0.5"><span>Half</span></label>
+          </fieldset>
+          <div class="checks">
+            <label><input type="checkbox" name="keepBeat"> Keep the beat ticking after the count-in</label>
+            <label><input type="checkbox" name="chordFirst"> Play the key’s chord first</label>
+          </div>
+        </div>
+      </details>
+    </form>
+
+    <section class="player" aria-label="Player">
+      <div class="controls">
+        <button type="button" id="listen" class="main">Listen</button>
+        <div id="beats" aria-hidden="true"></div>
+        <button type="button" id="next" hidden>Next</button>
+      </div>
+      <p id="message" role="status"></p>
+    </section>
+
+    <ol id="choices"></ol>
+
+    <footer>
+      <p id="score"></p>
+      <p class="keys">Keys: <kbd>L</kbd> listen, <kbd>1</kbd>–<kbd>4</kbd> choose (then hear each one), <kbd>S</kbd> change speed, <kbd>N</kbd> next.</p>
+    </footer>
+  </main>
+</body>
+</html>
