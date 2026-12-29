@@ -1,27 +1,18 @@
 source "https://rubygems.org"
 
-# Hello! This is where you manage which Jekyll version is used to run.
-# When you want to use a different version, change it below, save the
-# file and run `bundle install`. Run Jekyll with `bundle exec`, like so:
+# GitHub Pages builds the live site with its own pinned gem versions
+# (https://pages.github.com/versions/), not with this file. This is only for
+# previewing locally: `bundle install`, then `bundle exec jekyll serve`.
 #
-#     bundle exec jekyll serve
-#
-# This will help ensure the proper Jekyll version is running.
-# Happy Jekylling!
+# We depend on Jekyll and the plugins the site uses directly, rather than on the
+# `github-pages` gem, which pulls in dozens of unused packages (and their
+# security advisories). Keep the Jekyll version in step with GitHub Pages.
+gem "jekyll", "~> 3.10.0"
+gem "kramdown-parser-gfm"
+gem "webrick"
 
-gem "github-pages", group: :jekyll_plugins
-
-# If you want to use Jekyll native, uncomment the line below.
-# To upgrade, run `bundle update`.
-
-# gem "jekyll"
-
-gem "wdm", "~> 0.1.0" if Gem.win_platform?
-
-# If you have any plugins, put them here!
 group :jekyll_plugins do
-  # gem "jekyll-archives"
   gem "jekyll-feed"
-  gem 'jekyll-sitemap'
-  gem 'webrick'
+  gem "jekyll-redirect-from"
+  gem "jekyll-sitemap"
 end
