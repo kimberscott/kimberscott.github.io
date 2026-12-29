@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sounds So Far: early reading practice</title>
+  <meta name="description" content="Make a page of words and sentences for a child who knows only some letter sounds.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Sounds So Far</h1>
+    <p>Words and sentences for a child who knows only some letter sounds. Tick the sounds they know, then read on screen or print.</p>
+    <a class="jump" href="#results">Go to the words and sentences</a>
+  </header>
+
+  <div class="columns">
+    <form id="settings" aria-label="Settings" autocomplete="off">
+      <fieldset>
+        <legend>Sounds they know</legend>
+        <ol id="sounds"></ol>
+        <p id="through-row"><label for="through">Tick everything up to</label> <select id="through"></select></p>
+        <button type="button" id="edit-order" aria-pressed="false">Change the order</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Words they know by sight</legend>
+        <div id="exceptions" class="row"></div>
+        <p class="hint">These don’t follow the sound rules. Their other sounds still need a tick: “the” needs th, “is” needs i.</p>
+        <label for="name">Add a name</label>
+        <div class="row">
+          <input id="name" maxlength="20" autocapitalize="off" spellcheck="false" aria-describedby="name-hint">
+          <button type="button" id="add-name">Add</button>
+        </div>
+        <ul id="names" class="row"></ul>
+        <p class="hint" id="name-hint">Names can use any letters. They are saved only in this browser.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Kinds of words</legend>
+        <label><input type="checkbox" data-setting="blendStart"> Blends at the start <small>(<b>tr</b>ick)</small></label>
+        <label><input type="checkbox" data-setting="blendEnd"> Blends at the end <small>(ra<b>ts</b>)</small></label>
+        <label class="field"><span>Start with <span id="quick-list"></span></span>
+          <select data-setting="quick">
+            <option value="yes">Yes</option>
+            <option value="fewer">Fewer</option>
+            <option value="no">None</option>
+          </select>
+        </label>
+        <label class="field">Newest sound to feature
+          <select data-setting="feature" id="feature"></select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>The page</legend>
+        <label class="field">Words <input type="number" data-setting="wordCount" min="0" max="40"></label>
+        <label class="field">Sentences <input type="number" data-setting="count" min="0" max="40"></label>
+        <label class="field">Longest sentence
+          <select data-setting="length">
+            <option value="3">3 words</option>
+            <option value="4">4 words</option>
+            <option value="5">5 words</option>
+            <option value="99">Any length</option>
+          </select>
+        </label>
+        <label><input type="checkbox" data-setting="commas"> Commas</label>
+        <label><input type="checkbox" data-setting="questions"> Question marks</label>
+        <label class="field">Print size
+          <select data-setting="size">
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+            <option value="huge">Extra large</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <button type="button" id="reset">Clear names and settings</button>
+    </form>
+
+    <main id="results" tabindex="-1">
+      <div class="actions">
+        <button type="button" id="mix" class="main">New mix</button>
+        <button type="button" id="print">Print</button>
+      </div>
+      <p id="status" role="status"></p>
+      <section id="word-section" aria-labelledby="words-title">
+        <h2 id="words-title">Words</h2>
+        <ul id="words"></ul>
+      </section>
+      <section id="sentence-section" aria-labelledby="sentences-title">
+        <h2 id="sentences-title">Sentences</h2>
+        <ol id="sentences"></ol>
+      </section>
+      <details>
+        <summary>What the marks mean</summary>
+        <ul>
+          <li>Start at the ball and slide along the arrow, saying each sound over its dot.</li>
+          <li>A small arrowhead marks a quick sound: go straight on to the next one.</li>
+          <li>A line over e means it says its name, as in “eat”. “the” has one too, though people often say “thuh”.</li>
+          <li>Small letters are silent.</li>
+          <li>Names have an arrow but no dots, because they are read by sight.</li>
+        </ul>
+      </details>
+    </main>
+  </div>
+
+  <footer>
+    <p>This can be used alongside <cite>Teach Your Child to Read in 100 Easy Lessons</cite>. It is not affiliated with the book, its authors or its publisher.</p>
+    <p><a href="/projects/">More projects by Kim Scott</a></p>
+  </footer>
+</body>
+</html>

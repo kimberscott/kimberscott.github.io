@@ -1,0 +1,84 @@
+import { EXCEPTIONS, SOUNDS, UNTAUGHT_VOWELS } from './sounds.js';
+
+// Decides which words and sentences suit a child, given the child's `can`:
+//   known       Set of taught sound names, such as 'm' or 'ee'
+//   exceptions  Set of ticked exception words
+//   names       array of names known by sight
+//   blendStart, blendEnd, commas, questions   booleans
+//   quick       'yes', 'fewer' or 'no': words starting with a quick sound
+//   length      most words in a sentence
+
+const taught = (sounds, [letters, sound]) =>
+  sounds.find((s) => s.letters === letters && s.sound === sound);
+
+export function wordFacts(units, sounds = SOUNDS) {
+  const vowels = new Set([...UNTAUGHT_VOWELS, ...sounds.filter((s) => s.vowel).map((s) => s.sound)]);
+  const said = units.filter(([, sound]) => sound);
+  const isVowel = said.map(([, sound]) => vowels.has(sound));
+  return {
+    blendStart: isVowel.indexOf(true) > 1,
+    blendEnd: said.length - 1 - isVowel.lastIndexOf(true) > 1,
+    quickStart: Boolean(taught(sounds, said[0])?.quick),
+    sounds: new Set(said.map(([, sound]) => sound)),
+  };
+}
+
+// Reasons a word doesn't suit the child; an empty list means it does.
+export function wordProblems(word, units, can, sounds = SOUNDS) {
+  if (!units) return [`"${word}" is not in the word list`];
+  const problems = [];
+  // Ticking an exception excuses only its odd sounds: "the" still needs th.
+  const excused = word in EXCEPTIONS && can.exceptions.has(word);
+  for (const unit of units) {
+    const [letters, sound] = unit;
+    if (sound === null) continue;
+    const match = taught(sounds, unit);
+    if (match ? !can.known.has(sound) : !excused) {
+      problems.push(`${letters} says "${sound}", which is not a known sound`);
+    }
+  }
+  const facts = wordFacts(units, sounds);
+  if (facts.blendStart && !can.blendStart) problems.push('starts with a blend');
+  if (facts.blendEnd && !can.blendEnd) problems.push('ends with a blend');
+  if (facts.quickStart && can.quick === 'no') problems.push('starts with a quick sound');
+  return problems;
+}
+
+// 'sit, {name}.' → [{ word: 'sit', mark: ',' }, { word: '{name}', mark: '.' }]
+export function parseSentence(text) {
+  return text.split(' ').map((token) => {
+    const [, word, mark] = token.match(/^(.*?)([.,?]?)$/);
+    return { word, mark };
+  });
+}
+
+// Names that can fill {name}: the user's, and the default when it can be read.
+export function namesFor(can, words, defaultName, sounds = SOUNDS) {
+  const readable = !wordProblems(defaultName, words[defaultName], can, sounds).length;
+  return readable && !can.names.includes(defaultName) ? [...can.names, defaultName] : can.names;
+}
+
+export function sentenceProblems(text, can, words, defaultName, sounds = SOUNDS) {
+  const tokens = parseSentence(text);
+  const problems = [];
+  if (tokens.length > can.length) problems.push('too long');
+  if (!can.commas && text.includes(',')) problems.push('has a comma');
+  if (!can.questions && text.includes('?')) problems.push('has a question mark');
+  let quickStarts = 0;
+  for (const { word } of tokens) {
+    if (word === '{name}') {
+      if (!namesFor(can, words, defaultName, sounds).length) problems.push('needs a name');
+      continue;
+    }
+    problems.push(...wordProblems(word, words[word], can, sounds).map((p) => `${word}: ${p}`));
+    if (words[word] && wordFacts(words[word], sounds).quickStart) quickStarts++;
+  }
+  if (can.quick === 'fewer' && quickStarts > 1) problems.push('has several quick starts');
+  return problems;
+}
+
+// How many words in the sentence use the sound.
+export function countSound(text, sound, words) {
+  return parseSentence(text)
+    .filter(({ word }) => words[word]?.some(([, s]) => s === sound)).length;
+}

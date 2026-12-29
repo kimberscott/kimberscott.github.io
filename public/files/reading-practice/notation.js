@@ -1,0 +1,114 @@
+import { EXCEPTIONS, SOUNDS } from './sounds.js';
+
+// Draws words as SVG. Letters are drawn as pen strokes rather than set in a
+// font, so the marks always line up with them.
+//
+// Units: the baseline is y = 0, small letters are 100 high, tall ones 200.
+// Each letter has a width, and a path. A path starting and ending at the same
+// point with a round line cap makes a dot.
+const RING = 'M0 -50a50 50 0 1 1 100 0a50 50 0 1 1 -100 0';
+const LETTERS = {
+  a: [100, `${RING}M100 -100V0`],
+  b: [100, `${RING}M0 -200V0`],
+  c: [86, 'M85 -85A50 50 0 1 0 85 -15'],
+  d: [100, `${RING}M100 -200V0`],
+  e: [100, 'M0 -50H100A50 50 0 1 0 85 -15'],
+  f: [62, 'M62 -194C38 -204 22 -188 22 -160V0M0 -100H56'],
+  g: [100, `${RING}M100 -100V12A48 42 0 0 1 8 32`],
+  h: [80, 'M0 -200V0M0 -55A40 45 0 0 1 80 -55V0'],
+  i: [0, 'M0 -100V0M0 -143h.1'],
+  j: [28, 'M28 -100V22Q28 54 0 52M28 -143h.1'],
+  k: [70, 'M0 -200V0M64 -100L0 -40M24 -62L70 0'],
+  l: [0, 'M0 -200V0'],
+  m: [132, 'M0 -100V0M0 -60A33 40 0 0 1 66 -60V0M66 -60A33 40 0 0 1 132 -60V0'],
+  n: [80, 'M0 -100V0M0 -55A40 45 0 0 1 80 -55V0'],
+  o: [100, RING],
+  p: [100, `${RING}M0 -100V55`],
+  q: [100, `${RING}M100 -100V55`],
+  r: [54, 'M0 -100V0M0 -55C4 -88 28 -106 54 -95'],
+  s: [72, 'M67 -85C55 -103 8 -105 8 -75C8 -44 72 -58 72 -27C72 7 14 6 2 -17'],
+  t: [60, 'M26 -160V-26Q26 0 54 -3M0 -100H60'],
+  u: [80, 'M0 -100V-45A40 45 0 0 0 80 -45M80 -100V0'],
+  v: [80, 'M0 -100L40 0L80 -100'],
+  w: [124, 'M0 -100L31 0L62 -100L93 0L124 -100'],
+  x: [76, 'M0 -100L76 0M76 -100L0 0'],
+  y: [84, 'M0 -100L42 0M84 -100L22 55'],
+  z: [76, 'M0 -100H76L0 0H76'],
+  // Joined: the bar of the t runs into the h.
+  th: [142, 'M26 -160V0M0 -100H62M62 -200V0M62 -55A40 45 0 0 1 142 -55V0'],
+  "'": [0, 'M0 -195V-155'],
+  '-': [44, 'M0 -50H44'],
+  ' ': [40, ''],
+};
+const MARKS = {
+  '.': [0, 'M0 -4h.1'],
+  ',': [10, 'M10 -4Q10 14 0 26'],
+  '?': [88, 'M14 -160C14 -212 88 -212 88 -160C88 -118 50 -116 50 -60M50 -4h.1'],
+};
+
+const GAP = 32; // between letters
+const PEN = 14;
+const TOP = -215;
+const ARROW_Y = 85;
+const BOTTOM = 112;
+const SMALL = 0.58; // silent letters
+
+let measure;
+function otherLetter(char) {
+  measure ??= document.createElement('canvas').getContext('2d');
+  measure.font = '185px sans-serif';
+  return measure.measureText(char).width;
+}
+
+const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// `units` is a word's [letters, sound] pairs, or null for a name, which gets
+// an arrow without dots.
+export function drawWord(word, units, mark = '') {
+  const parts = units ?? [...word].map((char) => [char, undefined]);
+  const overline = EXCEPTIONS[units && word]?.line;
+  const lastSound = parts.findLastIndex(([, sound]) => sound);
+  let letters = '';
+  let dots = '';
+  let x = 0;
+  parts.forEach(([text, sound], i) => {
+    const scale = sound === null ? SMALL : 1;
+    const start = x;
+    for (const glyph of text in LETTERS ? [text] : text) {
+      if (glyph in LETTERS) {
+        const [width, path] = LETTERS[glyph];
+        letters += `<path d="${path}" transform="translate(${x} 0) scale(${scale})" stroke-width="${scale === 1 ? PEN : 11 / scale}"/>`;
+        x += width * scale + GAP;
+      } else {
+        const width = otherLetter(glyph);
+        letters += `<text x="${x}" y="0" font-size="185" font-family="sans-serif">${escapeHtml(glyph)}</text>`;
+        x += width + GAP;
+      }
+    }
+    const end = x - GAP;
+    const middle = (start + end) / 2;
+    const taught = SOUNDS.find((s) => s.letters === text && s.sound === sound);
+    if (taught?.line || i === overline) {
+      letters += `<path d="M${start + 8} -130H${end - 8}" stroke-width="${PEN - 2}"/>`;
+    }
+    if (sound) {
+      dots += taught?.quick && i < lastSound
+        ? `<path class="solid" d="M${middle - 11} ${ARROW_Y - 15}L${middle + 15} ${ARROW_Y}L${middle - 11} ${ARROW_Y + 15}Z"/>`
+        : `<circle class="solid" cx="${middle}" cy="${ARROW_Y}" r="9"/>`;
+    }
+  });
+  const end = x - GAP;
+  const tip = end + 40;
+  let right = tip;
+  if (mark) {
+    const [width, path] = MARKS[mark];
+    letters += `<path d="${path}" transform="translate(${end + 36} 0)" stroke-width="${PEN + (mark === '.' ? 6 : 0)}"/>`;
+    right = Math.max(right, end + 36 + width);
+  }
+  const left = -48;
+  const width = Math.round(right + 10 - left);
+  return `<svg class="word" aria-hidden="true" style="--w:${width}" viewBox="${left} ${TOP} ${width} ${BOTTOM - TOP}">`
+    + `<g class="letters">${letters}</g>`
+    + `<g class="arrow"><circle class="solid" cx="-34" cy="${ARROW_Y}" r="13"/>`
+    + `<path d="M-34 ${ARROW_Y}H${tip}M${tip - 20} ${ARROW_Y - 17}L${tip} ${ARROW_Y}L${tip - 20} ${ARROW_Y + 17}"/>${dots}</g></svg>`;
+}
