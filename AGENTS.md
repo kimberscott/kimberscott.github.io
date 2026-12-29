@@ -26,6 +26,7 @@ Before calling a change done, run `check` and `build`.
 
 - Keep it simple: plain HTML and CSS first, and client-side JavaScript only where a project needs it.
 - Avoid adding dependencies. Keep `npm audit` clean.
+- Write comments that make sense given the code as it is now. Don't describe what changed or how it used to work, unless a reader would otherwise be tempted into a harmful "obvious" simplification.
 - Don't break existing `/files/...` URLs.
 - Don't rewrite Kim's bio or other personal text unless asked.
 
