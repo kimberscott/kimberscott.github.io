@@ -12,6 +12,7 @@ const can = (changes = {}) => ({
   known: new Set(SOUNDS.map((s) => s.sound)),
   exceptions: new Set(['the', 'is']),
   names: [],
+  skip: [],
   blendStart: false,
   blendEnd: false,
   quick: 'yes',
@@ -25,11 +26,10 @@ const wordFits = (word, child = can(), units = WORDS[word], sounds = SOUNDS) =>
 const fits = (text, child = can(), words = WORDS, sounds = SOUNDS) =>
   sentenceProblems(text, child, words, DEFAULT_NAME, sounds).length === 0;
 
-// Sentences Kim has accepted. "is that meat?" obeys the rules but was rejected.
+// Sentences Kim has accepted
 for (const text of ['sam is sad.', 'the cat is mad at me.', 'did sam eat?', 'dad, meet the rat.', 'is that meat?']) {
   assert.ok(fits(text), text);
 }
-assert.ok(!SENTENCES.includes('is that meat?'));
 
 // Words are judged by sound, even when every letter has been taught.
 const extra = [...SOUNDS, { letters: 'h', sound: 'h' }, { letters: 'n', sound: 'n' }];
@@ -65,6 +65,13 @@ const noM = new Set(['s', 'a', 'd', 'i']);
 assert.ok(!fits('{name} is sad.', can({ known: noM })));
 assert.ok(fits('{name} is sad.', can({ known: noM, names: ['zoë'] })), 'names skip the sound rules');
 assert.deepEqual(namesFor(can({ names: ['zoë'] }), WORDS, DEFAULT_NAME), ['zoë', 'sam']);
+
+assert.deepEqual(namesFor(can({ names: ['Sam'] }), WORDS, DEFAULT_NAME), ['Sam'], 'an added Sam replaces the built-in one');
+
+// Skipped words
+assert.ok(!wordFits('meat', can({ skip: ['meat'] })) && wordFits('meet', can({ skip: ['meat'] })));
+assert.ok(!fits('is that meat?', can({ skip: ['meat'] })));
+assert.deepEqual(namesFor(can({ skip: ['sam'] }), WORDS, DEFAULT_NAME), []);
 
 // Adding a sound needs only new data.
 const withO = [...SOUNDS, { letters: 'o', sound: 'o', vowel: true }];
@@ -106,14 +113,14 @@ const plainWords = Object.keys(WORDS).filter((word) => wordFits(word));
 const blendWords = Object.keys(WORDS).filter((word) => !(word in EXCEPTIONS) && !wordFits(word));
 const show = (word) => {
   const silent = WORDS[word].filter(([, sound]) => sound === null).map(([letters]) => letters);
-  return `- [ ] ${word}${silent.length ? ` (silent ${silent.join(', ')})` : ''}`;
+  return `- [ ] ${word === DEFAULT_NAME ? 'Sam' : word}${silent.length ? ` (silent ${silent.join(', ')})` : ''}`;
 };
-const list = (sentences) => sentences.map((text) => `- [ ] ${text.replace('{name}', '**sam**')}`).join('\n');
+const list = (sentences) => sentences.map((text) => `- [ ] ${text.replace('{name}', '**Sam**')}`).join('\n');
 const label = ({ label, example }) => `${label} (${example})`;
 
 writeFileSync(new URL('REVIEW.md', import.meta.url), `# Words and sentences to review
 
-Written by \`check.mjs\` from \`words.js\` and \`sentences.js\`. To remove or change something, edit those files and run it again. **sam** is swapped for any names the user adds.
+Written by \`check.mjs\` from \`words.js\` and \`sentences.js\`. To remove or change something, edit those files and run it again. **Sam** is swapped for any names the user adds.
 
 Sounds: ${SOUNDS.map(label).join(', ')}.
 

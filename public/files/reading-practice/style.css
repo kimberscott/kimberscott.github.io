@@ -67,8 +67,8 @@ small { color: var(--muted); font-size: 0.875rem; }
 #sounds b { min-width: 1.4rem; font-size: 1.15rem; }
 #sounds button { min-width: 2.25rem; padding: 0; }
 #through-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.5rem 0; }
-#names button { padding: 0.1rem 0.6rem; }
-#names:not(:empty) { margin-top: 0.6rem; }
+#names button, #skips button { padding: 0.1rem 0.6rem; }
+#names:not(:empty), #skips:not(:empty) { margin-top: 0.6rem; }
 
 .actions { display: flex; gap: 0.6rem; }
 #status { min-height: 1.5rem; margin: 0.5rem 0 0; color: var(--muted); }

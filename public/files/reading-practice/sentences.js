@@ -1,5 +1,5 @@
 // The sentence bank. {name} becomes a name the user added, or the name below
-// when the child knows its sounds. Avoid he, she, his and her for {name}.
+// when the child knows its sounds. Names are shown with a capital. Avoid he, she, his and her for {name}.
 export const DEFAULT_NAME = 'sam';
 
 export const SENTENCES = [
@@ -32,6 +32,7 @@ export const SENTENCES = [
   'this rat is sick.',
   'see the cat eat.',
   'see that rat.',
+  'see this ear.',
   'did the cat eat the rat?',
   'did the cat eat the meat?',
   'did the rat eat the seed?',
@@ -48,6 +49,7 @@ export const SENTENCES = [
   '{name}, this is dad.',
   'dad, this is {name}.',
   'read this, dad.',
+  'read this, dear.',
   'see me read, dad.',
   'sit, {name}, sit.',
   'eat the meat, {name}.',
@@ -56,6 +58,7 @@ export const SENTENCES = [
   'did {name} eat?',
   'did {name} eat it?',
   'did dad see that?',
+  'is that meat?',
   'did {name} miss me?',
   'did it miss me?',
   'did {name} read this?',

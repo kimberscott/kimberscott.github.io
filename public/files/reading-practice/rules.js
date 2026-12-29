@@ -4,6 +4,7 @@ import { EXCEPTIONS, SOUNDS, UNTAUGHT_VOWELS } from './sounds.js';
 //   known       Set of taught sound names, such as 'm' or 'ee'
 //   exceptions  Set of ticked exception words
 //   names       array of names known by sight
+//   skip        array of words to leave out
 //   blendStart, blendEnd, commas, questions   booleans
 //   quick       'yes', 'fewer' or 'no': words starting with a quick sound
 //   length      most words in a sentence
@@ -27,6 +28,7 @@ export function wordFacts(units, sounds = SOUNDS) {
 export function wordProblems(word, units, can, sounds = SOUNDS) {
   if (!units) return [`"${word}" is not in the word list`];
   const problems = [];
+  if (can.skip.includes(word)) problems.push('is on the skip list');
   // Ticking an exception excuses only its odd sounds: "the" still needs th.
   const excused = word in EXCEPTIONS && can.exceptions.has(word);
   for (const unit of units) {
@@ -55,7 +57,8 @@ export function parseSentence(text) {
 // Names that can fill {name}: the user's, and the default when it can be read.
 export function namesFor(can, words, defaultName, sounds = SOUNDS) {
   const readable = !wordProblems(defaultName, words[defaultName], can, sounds).length;
-  return readable && !can.names.includes(defaultName) ? [...can.names, defaultName] : can.names;
+  const added = can.names.some((name) => name.toLowerCase() === defaultName);
+  return readable && !added ? [...can.names, defaultName] : can.names;
 }
 
 export function sentenceProblems(text, can, words, defaultName, sounds = SOUNDS) {

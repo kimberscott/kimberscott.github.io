@@ -31,11 +31,22 @@
         <p class="hint">These don’t follow the sound rules. Their other sounds still need a tick: “the” needs th, “is” needs i.</p>
         <label for="name">Add a name</label>
         <div class="row">
-          <input id="name" maxlength="20" autocapitalize="off" spellcheck="false" aria-describedby="name-hint">
+          <input id="name" maxlength="20" autocapitalize="words" spellcheck="false" aria-describedby="name-hint">
           <button type="button" id="add-name">Add</button>
         </div>
         <ul id="names" class="row"></ul>
         <p class="hint" id="name-hint">Names can use any letters. They are saved only in this browser.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Words to skip</legend>
+        <label for="skip">Leave out a word</label>
+        <div class="row">
+          <input id="skip" maxlength="60" autocapitalize="off" spellcheck="false" aria-describedby="skip-hint">
+          <button type="button" id="add-skip">Skip</button>
+        </div>
+        <ul id="skips" class="row"></ul>
+        <p class="hint" id="skip-hint" role="status"></p>
       </fieldset>
 
       <fieldset>

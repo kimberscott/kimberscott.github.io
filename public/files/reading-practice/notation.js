@@ -34,6 +34,32 @@ const LETTERS = {
   x: [76, 'M0 -100L76 0M76 -100L0 0'],
   y: [84, 'M0 -100L42 0M84 -100L22 55'],
   z: [76, 'M0 -100H76L0 0H76'],
+  A: [130, 'M0 0L65 -200L130 0M24 -72H106'],
+  B: [98, 'M0 -104H46A48 48 0 0 0 46 -200H0V0H46A52 52 0 0 0 46 -104'],
+  C: [141, 'M141 -165A80 100 0 1 0 141 -35'],
+  D: [120, 'M0 0V-200H30A90 100 0 0 1 30 0Z'],
+  E: [90, 'M90 -200H0V0H90M0 -104H76'],
+  F: [90, 'M90 -200H0V0M0 -104H76'],
+  G: [141, 'M141 -165A80 100 0 1 0 141 -35V-92H88'],
+  H: [120, 'M0 -200V0M120 -200V0M0 -104H120'],
+  I: [56, 'M0 -200H56M28 -200V0M0 0H56'],
+  J: [80, 'M80 -200V-42A40 42 0 0 1 0 -42'],
+  K: [108, 'M0 -200V0M104 -200L0 -84M36 -122L108 0'],
+  L: [86, 'M0 -200V0H86'],
+  M: [148, 'M0 0V-200L74 -70L148 -200V0'],
+  N: [120, 'M0 0V-200L120 0V-200'],
+  O: [160, 'M0 -100a80 100 0 1 1 160 0a80 100 0 1 1 -160 0'],
+  P: [98, 'M0 0V-200H44A54 54 0 0 1 44 -92H0'],
+  Q: [160, 'M0 -100a80 100 0 1 1 160 0a80 100 0 1 1 -160 0M104 -46L158 6'],
+  R: [98, 'M0 0V-200H44A54 54 0 0 1 44 -92H0M40 -92L98 0'],
+  S: [104, 'M98 -168C82 -206 12 -210 12 -152C12 -90 104 -114 104 -54C104 14 20 12 0 -36'],
+  T: [120, 'M0 -200H120M60 -200V0'],
+  U: [116, 'M0 -200V-60A58 60 0 0 0 116 -60V-200'],
+  V: [124, 'M0 -200L62 0L124 -200'],
+  W: [176, 'M0 -200L44 0L88 -200L132 0L176 -200'],
+  X: [116, 'M0 -200L116 0M116 -200L0 0'],
+  Y: [112, 'M0 -200L56 -104L112 -200M56 -104V0'],
+  Z: [112, 'M0 -200H112L0 0H112'],
   // Joined: the bar of the t runs into the h.
   th: [142, 'M26 -160V0M0 -100H62M62 -200V0M62 -55A40 45 0 0 1 142 -55V0'],
   "'": [0, 'M0 -195V-155'],
@@ -63,7 +89,7 @@ function otherLetter(char) {
 const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // `units` is a word's [letters, sound] pairs, or null for a name, which gets
-// an arrow without dots.
+// an arrow without dots. If `word` starts with a capital, so does the drawing.
 export function drawWord(word, units, mark = '') {
   const parts = units ?? [...word].map((char) => [char, undefined]);
   const overline = EXCEPTIONS[units && word]?.line;
@@ -71,10 +97,12 @@ export function drawWord(word, units, mark = '') {
   let letters = '';
   let dots = '';
   let x = 0;
+  const capital = word[0] !== word[0].toLowerCase();
   parts.forEach(([text, sound], i) => {
+    const drawn = capital && i === 0 ? text.toUpperCase() : text;
     const scale = sound === null ? SMALL : 1;
     const start = x;
-    for (const glyph of text in LETTERS ? [text] : text) {
+    for (const glyph of drawn in LETTERS ? [drawn] : drawn) {
       if (glyph in LETTERS) {
         const [width, path] = LETTERS[glyph];
         letters += `<path d="${path}" transform="translate(${x} 0) scale(${scale})" stroke-width="${scale === 1 ? PEN : 11 / scale}"/>`;

@@ -18,7 +18,6 @@ export const WORDS = {
   mad: [['m', 'm'], ['a', 'a'], ['d', 'd']],
   dad: [['d', 'd'], ['a', 'a'], ['d', 'd']],
   ram: [['r', 'r'], ['a', 'a'], ['m', 'm']],
-  dam: [['d', 'd'], ['a', 'a'], ['m', 'm']],
   sack: [['s', 's'], ['a', 'a'], ['c', 'k'], ['k', null]],
   tack: [['t', 't'], ['a', 'a'], ['c', 'k'], ['k', null]],
   rack: [['r', 'r'], ['a', 'a'], ['c', 'k'], ['k', null]],
@@ -33,7 +32,6 @@ export const WORDS = {
   did: [['d', 'd'], ['i', 'i'], ['d', 'd']],
   dim: [['d', 'd'], ['i', 'i'], ['m', 'm']],
   rim: [['r', 'r'], ['i', 'i'], ['m', 'm']],
-  mid: [['m', 'm'], ['i', 'i'], ['d', 'd']],
   miss: [['m', 'm'], ['i', 'i'], ['s', 's'], ['s', null]],
   mitt: [['m', 'm'], ['i', 'i'], ['t', 't'], ['t', null]],
   sick: [['s', 's'], ['i', 'i'], ['c', 'k'], ['k', null]],
@@ -54,9 +52,10 @@ export const WORDS = {
   tea: [['t', 't'], ['e', 'ee'], ['a', null]],
   read: [['r', 'r'], ['e', 'ee'], ['a', null], ['d', 'd']],
   reed: [['r', 'r'], ['e', 'ee'], ['e', null], ['d', 'd']],
-  deed: [['d', 'd'], ['e', 'ee'], ['e', null], ['d', 'd']],
   seam: [['s', 's'], ['e', 'ee'], ['a', null], ['m', 'm']],
   tee: [['t', 't'], ['e', 'ee'], ['e', null]],
+  ear: [['e', 'ee'], ['a', null], ['r', 'r']],
+  dear: [['d', 'd'], ['e', 'ee'], ['a', null], ['r', 'r']],
 
   // Blend at the start
   tree: [['t', 't'], ['r', 'r'], ['e', 'ee'], ['e', null]],

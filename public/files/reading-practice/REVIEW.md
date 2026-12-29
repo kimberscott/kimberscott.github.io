@@ -1,25 +1,25 @@
 # Words and sentences to review
 
-Written by `check.mjs` from `words.js` and `sentences.js`. To remove or change something, edit those files and run it again. **sam** is swapped for any names the user adds.
+Written by `check.mjs` from `words.js` and `sentences.js`. To remove or change something, edit those files and run it again. **Sam** is swapped for any names the user adds.
 
 Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), th (this), c (cat).
 
-## Sentences: starting settings (50)
+## Sentences: starting settings (53)
 
 - [ ] see me.
-- [ ] see me, **sam**.
+- [ ] see me, **Sam**.
 - [ ] see me eat.
-- [ ] see **sam** eat.
+- [ ] see **Sam** eat.
 - [ ] meet me at the sea.
 - [ ] meet the team.
-- [ ] **sam** sat.
-- [ ] eat, **sam**.
-- [ ] **sam** is sad.
-- [ ] **sam** is sick.
-- [ ] **sam** is mad at me.
+- [ ] **Sam** sat.
+- [ ] eat, **Sam**.
+- [ ] **Sam** is sad.
+- [ ] **Sam** is sick.
+- [ ] **Sam** is mad at me.
 - [ ] dad is sick.
 - [ ] is dad mad?
-- [ ] is **sam** mad at me?
+- [ ] is **Sam** mad at me?
 - [ ] the team is sad.
 - [ ] that is sad.
 - [ ] the cat sat.
@@ -30,6 +30,7 @@ Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), 
 - [ ] this rat is sick.
 - [ ] see the cat eat.
 - [ ] see that rat.
+- [ ] see this ear.
 - [ ] did the cat eat the rat?
 - [ ] did the cat eat the meat?
 - [ ] did the rat eat the seed?
@@ -40,27 +41,29 @@ Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), 
 - [ ] the ram is mad at dad.
 - [ ] did the ram see me?
 - [ ] dad, meet the rat.
-- [ ] **sam**, meet the cat.
-- [ ] **sam**, this is dad.
-- [ ] dad, this is **sam**.
+- [ ] **Sam**, meet the cat.
+- [ ] **Sam**, this is dad.
+- [ ] dad, this is **Sam**.
 - [ ] read this, dad.
+- [ ] read this, dear.
 - [ ] see me read, dad.
-- [ ] sit, **sam**, sit.
-- [ ] eat the meat, **sam**.
-- [ ] did **sam** eat?
-- [ ] did **sam** eat it?
+- [ ] sit, **Sam**, sit.
+- [ ] eat the meat, **Sam**.
+- [ ] did **Sam** eat?
+- [ ] did **Sam** eat it?
 - [ ] did dad see that?
-- [ ] did **sam** miss me?
+- [ ] is that meat?
+- [ ] did **Sam** miss me?
 - [ ] did it miss me?
-- [ ] did **sam** read this?
-- [ ] **sam** did it.
+- [ ] did **Sam** read this?
+- [ ] **Sam** did it.
 - [ ] dad did it.
 - [ ] this is me.
 
 ## Sentences: only when "a" is ticked (3)
 
 - [ ] dad, that is a rat.
-- [ ] did **sam** see a rat?
+- [ ] did **Sam** see a rat?
 - [ ] that is a mad cat.
 
 ## Sentences: only when blends are on (20)
@@ -72,21 +75,21 @@ Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), 
 - [ ] did the cat eat the cream?
 - [ ] the rat tricks the cat.
 - [ ] the rat eats the seed.
-- [ ] **sam**, see the cat tracks.
+- [ ] **Sam**, see the cat tracks.
 - [ ] see this trick, dad.
 - [ ] is this a trick?
 - [ ] meet me at the tree.
 - [ ] meet me at the stream.
 - [ ] the street is dim.
 - [ ] did dad scream?
-- [ ] did **sam** dream?
+- [ ] did **Sam** dream?
 - [ ] did the stick crack?
-- [ ] **sam** acts sick.
+- [ ] **Sam** acts sick.
 - [ ] the cat acts mad.
 - [ ] dad meets the team.
-- [ ] **sam** eats meat.
+- [ ] **Sam** eats meat.
 
-## Words: starting settings (46)
+## Words: starting settings (45)
 
 - [ ] am
 - [ ] at
@@ -99,20 +102,18 @@ Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), 
 - [ ] mad
 - [ ] dad
 - [ ] ram
-- [ ] dam
 - [ ] sack (silent k)
 - [ ] tack (silent k)
 - [ ] rack (silent k)
 - [ ] that
 - [ ] mass (silent s)
-- [ ] sam
+- [ ] Sam
 - [ ] it
 - [ ] sit
 - [ ] rid
 - [ ] did
 - [ ] dim
 - [ ] rim
-- [ ] mid
 - [ ] miss (silent s)
 - [ ] mitt (silent t)
 - [ ] sick (silent k)
@@ -131,9 +132,10 @@ Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), 
 - [ ] tea (silent a)
 - [ ] read (silent a)
 - [ ] reed (silent e)
-- [ ] deed (silent e)
 - [ ] seam (silent a)
 - [ ] tee (silent e)
+- [ ] ear (silent a)
+- [ ] dear (silent a)
 
 ## Words: only when blends are on (38)
 
@@ -184,13 +186,13 @@ Sounds: m (mat), s (sat), a (and), ē (eat), t (tea), r (rat), d (dad), i (if), 
 
 ## How many starting sentences use each sound
 
-- m: 23
-- s: 30
-- a: 34
-- ē: 31
-- t: 35
-- r: 15
-- d: 32
-- i: 35
-- th: 30
+- m: 24
+- s: 32
+- a: 35
+- ē: 34
+- t: 36
+- r: 17
+- d: 33
+- i: 38
+- th: 33
 - c: 13

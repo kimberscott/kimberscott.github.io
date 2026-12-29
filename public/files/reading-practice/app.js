@@ -7,6 +7,9 @@ import { WORDS } from './words.js';
 const STORAGE_KEY = 'reading-practice';
 const $ = (selector) => document.querySelector(selector);
 
+// Names start with a capital, as does each part of a name like Mary-Jo.
+const capitalize = (name) => name.replace(/(^|[ -])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase());
+
 // ---- Settings ----
 
 const defaults = () => ({
@@ -14,6 +17,7 @@ const defaults = () => ({
   known: SOUNDS.map((s) => s.sound),
   exceptions: Object.keys(EXCEPTIONS).filter((word) => EXCEPTIONS[word].on),
   names: [],
+  skip: [],
   blendStart: false,
   blendEnd: false,
   quick: 'yes',
@@ -39,6 +43,7 @@ function load() {
   const all = SOUNDS.map((s) => s.sound);
   settings.order = [...new Set([...settings.order, ...all])].filter((s) => all.includes(s));
   settings.known = settings.known.filter((s) => all.includes(s));
+  settings.names = settings.names.map(capitalize);
   return settings;
 }
 
@@ -137,7 +142,9 @@ function newMix() {
 
 // ---- Showing the results ----
 
-const plain = ({ text, name }) => text.replace('{name}', name);
+// The built-in name is stored in lowercase, like the rest of the word list.
+const shown = (word) => (word === DEFAULT_NAME ? capitalize(word) : word);
+const plain = ({ text, name }) => text.replace('{name}', () => shown(name));
 
 function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -157,11 +164,11 @@ function showResults() {
   $('#word-section').hidden = !words.length;
   $('#sentence-section').hidden = !sentences.length;
   $('#words').replaceChildren(...words.map((word) =>
-    element('li', {}, drawing(word, drawWord(word, WORDS[word])))));
+    element('li', {}, drawing(shown(word), drawWord(shown(word), WORDS[word])))));
   $('#sentences').replaceChildren(...sentences.map((sentence, i) => {
     const label = plain(sentence);
     const html = parseSentence(sentence.text).map(({ word, mark }) => (word === '{name}'
-      ? drawWord(sentence.name, settings.names.includes(sentence.name) ? null : WORDS[sentence.name], mark)
+      ? drawWord(shown(sentence.name), sentence.name === DEFAULT_NAME ? WORDS[DEFAULT_NAME] : null, mark)
       : drawWord(word, WORDS[word], mark))).join('');
     const swap = element('button', { type: 'button', textContent: 'Swap', onclick: () => swapSentence(i) });
     const remove = element('button', { type: 'button', textContent: 'Remove', onclick: () => removeSentence(i) });
@@ -283,39 +290,66 @@ function soundsChanged() {
   refresh();
 }
 
-function showNames() {
-  $('#names').replaceChildren(...settings.names.map((name, i) => {
+// Shows settings[key], a list of words, as buttons that remove them.
+function showList(key, list, input, describe) {
+  $(list).replaceChildren(...settings[key].map((word) => {
     const button = element('button', {
       type: 'button',
-      textContent: `${name} ×`,
+      textContent: `${word} ×`,
       onclick: () => {
-        settings.names.splice(i, 1);
+        settings[key] = settings[key].filter((w) => w !== word);
         save();
-        showNames();
+        showLists();
         refresh();
-        $('#name').focus();
+        $(input).focus();
       },
     });
-    button.setAttribute('aria-label', `Remove the name ${name}`);
+    button.setAttribute('aria-label', describe(word));
     return element('li', {}, button);
   }));
 }
 
+function showLists() {
+  showList('names', '#names', '#name', (name) => `Remove the name ${name}`);
+  showList('skip', '#skips', '#skip', (word) => `Stop skipping ${word}`);
+  $('#skip-hint').textContent = 'Sentences with these words are left out too.';
+}
+
 function addName() {
-  const name = $('#name').value.normalize('NFC').toLowerCase().replaceAll('’', "'")
-    .replace(/[^\p{L}\p{M}' -]/gu, '').replace(/\s+/g, ' ').trim();
+  const name = capitalize($('#name').value.normalize('NFC').replaceAll('’', "'")
+    .replace(/[^\p{L}\p{M}' -]/gu, '').replace(/\s+/g, ' ').trim());
   $('#name').value = '';
   $('#name').focus();
-  if (!name || settings.names.includes(name)) return;
+  if (!name || settings.names.some((n) => n.toLowerCase() === name.toLowerCase())) return;
   settings.names.push(name);
   save();
-  showNames();
+  showLists();
   refresh();
+}
+
+function addSkips() {
+  const typed = $('#skip').value.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const unknown = typed.filter((word) => !Object.hasOwn(WORDS, word));
+  settings.skip = [...new Set([...settings.skip, ...typed.filter((word) => Object.hasOwn(WORDS, word))])];
+  $('#skip').value = '';
+  $('#skip').focus();
+  save();
+  showLists();
+  refresh();
+  if (unknown.length) $('#skip-hint').textContent = `This page never uses “${unknown.join('”, “')}”, so there’s nothing to skip.`;
+}
+
+function onEnter(input, action) {
+  $(input).addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    action();
+  });
 }
 
 function showSettings() {
   showSounds();
-  showNames();
+  showLists();
   $('#exceptions').replaceChildren(...Object.keys(EXCEPTIONS).map((word) => {
     const box = element('input', {
       type: 'checkbox',
@@ -368,15 +402,13 @@ $('#edit-order').addEventListener('click', () => {
   showSounds();
 });
 $('#add-name').addEventListener('click', addName);
-$('#name').addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || event.isComposing) return;
-  event.preventDefault();
-  addName();
-});
+onEnter('#name', addName);
+$('#add-skip').addEventListener('click', addSkips);
+onEnter('#skip', addSkips);
 $('#mix').addEventListener('click', newMix);
 $('#print').addEventListener('click', () => window.print());
 $('#reset').addEventListener('click', () => {
-  if (!confirm('Clear the names and go back to the starting settings?')) return;
+  if (!confirm('Clear the names and skipped words, and go back to the starting settings?')) return;
   settings = defaults();
   save();
   showSettings();
