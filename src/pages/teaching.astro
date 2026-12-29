@@ -1,0 +1,96 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+const students = (await getCollection('students')).sort((a, b) => a.data.order - b.data.order);
+const courses = await Promise.all(
+  (await getCollection('teaching'))
+    .sort((a, b) => a.data.order - b.data.order)
+    .map(async (c) => ({ ...c, Content: (await render(c)).Content }))
+);
+const resources = [
+  ["Video: Your child's developing theory of mind (demonstrations of false-belief tasks)", 'https://www.youtube.com/watch?v=uxyVYATX9-M'],
+  ['Video: One, two, lots! (demonstrations of give-N and explanation of number-knower levels)', 'https://www.youtube.com/watch?v=i0q6H8MRXo8'],
+  ['Slides: Temptation and self-control discussion for 9.46', '/files/slides/Temptation.pdf'],
+  ['Intro video for the temptation discussion: 4-year-old describing why he thinks people do bad things', '/files/slides/RemyTemptation.mp4'],
+  ['Slides: Moral development for 9.46', '/files/slides/HowChildrenBecomeMoral.pdf'],
+  ['Slides: Short counterbalancing discussion for 9.85', '/files/slides/Counterbalancing.pdf'],
+  ['Slides: Introduction to language learning for 9.85', '/files/slides/Language%202012.pdf'],
+  ['Slides: (How) does the brain do Bayesian inference?', '/files/slides/mcmcitm.pdf'],
+  ['Reading and homework: Artificial neural networks for LEAD 2011', '/files/slides/ArtificialNeuralNetworks_LEAD2011.pdf'],
+  ['Reading and homework: Visual system for LEAD 2011', '/files/slides/Vision_LEAD2011.pdf'],
+];
+---
+
+<Base title="Teaching" description="Students, courses and teaching resources">
+  <h1>Teaching</h1>
+
+  <h2 id="students">Students</h2>
+  <ul class="students">
+    {
+      students.map(({ data: s }) => (
+        <li>
+          {s.image ? (
+            <img src={`/files/img/${s.image}`} alt="" width="100" height="130" loading="lazy" />
+          ) : (
+            <span class="blank" />
+          )}
+          <div>
+            <strong>{s.name}</strong>
+            <span>{s.terms}</span>
+            <span>{s.school}</span>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2 id="courses">Teaching experience</h2>
+  {
+    courses.map(({ id, data, Content }) => (
+      <section id={id}>
+        <h3>{data.title}</h3>
+        <p class="meta">
+          {data.role}, {data.venue}, {data.terms}
+        </p>
+        <Content />
+      </section>
+    ))
+  }
+
+  <h2 id="resources">Resources</h2>
+  <ul>
+    {resources.map(([label, href]) => <li><a href={href}>{label}</a></li>)}
+  </ul>
+</Base>
+
+<style>
+  .students {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1.25rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .students li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.9rem;
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+  .students img,
+  .blank {
+    width: 4.5rem;
+    height: 5.85rem;
+    object-fit: cover;
+    border-radius: 0.4rem;
+    background: var(--line);
+  }
+  .students div > * { display: block; }
+  .students span { color: var(--muted); }
+  .meta { color: var(--muted); margin-top: 0; }
+  section { margin-bottom: 2rem; }
+</style>
