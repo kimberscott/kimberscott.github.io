@@ -22,11 +22,18 @@ export function shuffle(items) {
   return result;
 }
 
+/** For each attribute, how many of the cards have each value. */
+export function compareCards(cards) {
+  return Object.keys(ATTRIBUTES).map((name) => {
+    const values = new Map();
+    for (const card of cards) values.set(card[name], (values.get(card[name]) ?? 0) + 1);
+    return { name, values };
+  });
+}
+
 /** Three cards are a trio if each attribute is all the same or all different. */
 export function isTrio(cards) {
-  return Object.keys(ATTRIBUTES).every(
-    (name) => new Set(cards.map((card) => card[name])).size !== 2
-  );
+  return compareCards(cards).every(({ values }) => values.size !== 2);
 }
 
 /** The one card that makes a trio with two different cards. */
@@ -42,25 +49,28 @@ export function completeTrio(a, b) {
 }
 
 /**
- * Splits four different cards into two pairs that would each make a trio with the same missing
- * card. Returns the pairs and the missing card, or null if the cards are not a bridge. At most
- * one split works, and the missing card is never one of the four.
+ * Splits four different cards into two pairs, and finds the missing card that would make a trio
+ * with each pair. The cards are a bridge if both pairs need the same card, so this picks the split
+ * where the missing cards are most alike, and lists the attributes where they still differ. At most
+ * one split works, and the missing card is then never one of the four.
  */
-export function splitBridge([a, b, c, d]) {
+export function pairUp([a, b, c, d]) {
   const splits = [
     [[a, b], [c, d]],
     [[a, c], [b, d]],
     [[a, d], [b, c]],
-  ];
-  for (const pairs of splits) {
-    const missing = completeTrio(...pairs[0]);
-    if (isTrio([...pairs[1], missing])) return { pairs, missing };
-  }
-  return null;
+  ].map((pairs) => {
+    const missing = pairs.map((pair) => completeTrio(...pair));
+    const mismatches = Object.keys(ATTRIBUTES).filter((name) => missing[0][name] !== missing[1][name]);
+    return { pairs, missing, mismatches };
+  });
+  return splits.reduce((best, split) =>
+    split.mismatches.length < best.mismatches.length ? split : best
+  );
 }
 
 export function isBridge(cards) {
-  return splitBridge(cards) !== null;
+  return pairUp(cards).mismatches.length === 0;
 }
 
 export const GOALS = {

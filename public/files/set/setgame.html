@@ -21,6 +21,7 @@
       <a href="/" aria-label="Kim Scott, home"><span aria-hidden="true">←</span><span class="site-name"> Kim Scott</span></a>
       <h1>Trio game</h1>
       <button id="how_to_play" class="plain">How to play</button>
+      <button id="timer_toggle" class="plain" aria-pressed="false">Timer</button>
       <button id="restart" class="plain">New game</button>
     </header>
     <main>
@@ -33,6 +34,10 @@
         <p id="goal" aria-live="polite"></p>
         <p id="progress"><span id="pips" aria-hidden="true"></span><span id="picked"></span></p>
         <p id="message" role="status"></p>
+        <p id="clock">
+          <span id="time" role="timer"></span>
+          <button id="pause">Pause</button>
+        </p>
       </div>
       <div id="board" role="group" aria-label="Cards"></div>
       <div id="actions">
@@ -45,10 +50,10 @@
         <output id="hint_count"></output>
         <output id="miss_count"></output>
       </p>
-      <div id="explanation">
-        <div id="pairs"></div>
-        <p>Both pairs need the same third card.</p>
-      </div>
+      <details id="last_answer" open>
+        <summary id="last_answer_title"></summary>
+        <div id="last_answer_content"></div>
+      </details>
     </main>
   </div>
   <dialog id="rules" aria-labelledby="rules_title">
