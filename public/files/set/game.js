@@ -1,5 +1,5 @@
 import { SHAKE_MS, buttonFor, clearBoard, layOut, shake } from './board.js';
-import { countOf, createElement, describe, explainAnswer } from './cards.js';
+import { countOf, describe, drawMarks, explainAnswer, setText } from './cards.js';
 import { GOALS, createDeck, findAnswer, shuffle } from './rules.js';
 import { Stopwatch } from './stopwatch.js';
 import { openTutorial } from './tutorial.js';
@@ -29,7 +29,8 @@ const EXAMPLE_BRIDGE = [
   { number: 3, color: 'red', texture: 'open', shape: 'oval' },
 ];
 
-const main = document.querySelector('main');
+const play = document.querySelector('#play');
+const tutorial = document.querySelector('#tutorial');
 const board = document.querySelector('#board');
 const modes = document.querySelector('#modes');
 const goalText = document.querySelector('#goal');
@@ -84,7 +85,6 @@ const goalAt = (turnNumber) => MODES[mode][turnNumber % MODES[mode].length];
 const currentGoal = () => goalAt(turn);
 
 function startGame() {
-  closeTutorial();
   clearTimeout(timeout);
   timeout = undefined;
   hidden = false;
@@ -101,24 +101,16 @@ function startGame() {
 
 function showTutorial() {
   inTutorial = true;
-  main.classList.add('learning');
   render();
   openTutorial(() => {
     mode = 'trio';
-    closeTutorial();
     startMode();
   });
 }
 
-/** Goes back to the game, in the mode that was last played. */
-function closeTutorial() {
-  inTutorial = false;
-  main.classList.remove('learning');
-  modes.querySelector(`[value=${mode}]`).checked = true;
-}
-
 /** Starts looking for the mode's first goal, on whatever board is showing. */
 function startMode() {
+  inTutorial = false;
   turn = 0;
   selected = new Set();
   hint = null;
@@ -247,6 +239,10 @@ function render() {
   const blocked = timeout !== undefined || paused;
   const goal = currentGoal();
 
+  play.hidden = inTutorial;
+  tutorial.hidden = !inTutorial;
+  modes.querySelector(`[value=${inTutorial ? 'tutorial' : mode}]`).checked = true;
+
   layOut(slots, ROWS, (card) => {
     if (timeout === undefined && !paused && !over) toggleCard(slots.indexOf(card));
   });
@@ -301,16 +297,7 @@ function renderState(card, isSelected, isHinted) {
 function renderProgress(size) {
   progress.hidden = over;
   setText(picked, `${selected.size} of ${size} picked`);
-  pips.replaceChildren(
-    ...Array.from({ length: size }, (_, i) =>
-      createElement('span', { className: i < selected.size ? 'filled' : '' })
-    )
-  );
-}
-
-/** Leaves unchanged text alone, so that screen readers don't announce it again. */
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
+  drawMarks(pips, selected.size, size);
 }
 
 document.querySelector('#how_to_play').addEventListener('click', () => rules.showModal());
@@ -323,7 +310,6 @@ modes.addEventListener('change', (event) => {
     return;
   }
   mode = event.target.value;
-  closeTutorial();
   startMode();
 });
 timerToggle.addEventListener('change', () => {

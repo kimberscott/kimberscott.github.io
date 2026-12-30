@@ -36,47 +36,51 @@
         <label><input type="radio" name="mode" value="bridge" autocomplete="off">Bridge</label>
         <label><input type="radio" name="mode" value="alternating" autocomplete="off">Alternate</label>
       </fieldset>
-      <div id="status">
-        <p id="goal" aria-live="polite"></p>
-        <p id="progress"><span id="pips" aria-hidden="true"></span><span id="picked"></span></p>
-        <p id="message" role="status"></p>
-        <p id="clock">
-          <span id="time" role="timer"></span>
-          <button id="pause">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
-          </button>
+      <div id="play">
+        <div id="status">
+          <p id="goal" aria-live="polite"></p>
+          <p id="progress"><span id="pips" aria-hidden="true"></span><span id="picked"></span></p>
+          <p id="message" role="status"></p>
+          <p id="clock">
+            <span id="time" role="timer"></span>
+            <button id="pause">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
+            </button>
+          </p>
+        </div>
+        <div id="board" class="board" role="group" aria-label="Cards"></div>
+        <div id="actions">
+          <button id="hint">Hint</button>
+          <button id="deal_more">Three more!</button>
+        </div>
+        <p id="score">
+          <output id="trio_count"></output>
+          <output id="bridge_count"></output>
+          <output id="hint_count"></output>
+          <output id="miss_count"></output>
         </p>
+        <details id="last_answer" open>
+          <summary id="last_answer_title"></summary>
+          <div id="last_answer_content"></div>
+        </details>
       </div>
-      <div id="board" class="board" role="group" aria-label="Cards"></div>
-      <div id="actions">
-        <button id="hint">Hint</button>
-        <button id="deal_more">Three more!</button>
-      </div>
-      <p id="score">
-        <output id="trio_count"></output>
-        <output id="bridge_count"></output>
-        <output id="hint_count"></output>
-        <output id="miss_count"></output>
-      </p>
-      <details id="last_answer" open>
-        <summary id="last_answer_title"></summary>
-        <div id="last_answer_content"></div>
-      </details>
-      <div id="tutorial_intro" class="lesson">
-        <h2 id="tutorial_title"></h2>
-        <p id="tutorial_dots" role="img"></p>
-        <p id="tutorial_prompt" aria-live="polite"></p>
-      </div>
-      <div id="tutorial_stage" class="lesson"></div>
-      <div id="tutorial_panel" class="lesson">
-        <table id="tutorial_table">
-          <thead><tr><th scope="col">Feature</th><th scope="col">These two</th><th scope="col">Third</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p id="tutorial_feedback" role="status"></p>
-        <div id="tutorial_buttons">
-          <button id="tutorial_back">Back</button>
-          <button id="tutorial_next">Next</button>
+      <div id="tutorial" hidden>
+        <div id="tutorial_intro">
+          <h2 id="tutorial_title"></h2>
+          <p id="tutorial_dots" role="img"></p>
+          <p id="tutorial_prompt" aria-live="polite"></p>
+        </div>
+        <div id="tutorial_stage"></div>
+        <div id="tutorial_panel">
+          <table id="tutorial_table">
+            <thead><tr><th scope="col">Feature</th><th scope="col">These two</th><th scope="col">Third</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="tutorial_feedback" role="status"></p>
+          <div id="tutorial_buttons">
+            <button id="tutorial_back">Back</button>
+            <button id="tutorial_next">Next</button>
+          </div>
         </div>
       </div>
     </main>

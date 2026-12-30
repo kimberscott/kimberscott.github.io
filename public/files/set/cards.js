@@ -15,6 +15,24 @@ export const createElement = (tag, properties) =>
 
 export const countOf = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
+/**
+ * Sets text, which can include elements. Leaves it alone if it already reads the same, so that
+ * screen readers don't announce it again.
+ */
+export function setText(element, ...contents) {
+  const text = contents.map((content) => content.textContent ?? content).join('');
+  if (element.textContent !== text) element.replaceChildren(...contents);
+}
+
+/** Shows progress as `total` marks, with the first ones filled in. */
+export function drawMarks(element, filledCount, total) {
+  element.replaceChildren(
+    ...Array.from({ length: total }, (_, i) =>
+      createElement('span', { className: i < filledCount ? 'filled' : '' })
+    )
+  );
+}
+
 export function drawCard(element, card) {
   const { number, color, texture, shape } = card;
   element.className = `card ${color} ${texture}`;
@@ -28,7 +46,7 @@ export function describe({ number, color, texture, shape }) {
   return countOf(number, `${texture} ${color} ${shape}`);
 }
 
-function drawStatic(card) {
+export function drawStatic(card) {
   const element = createElement('div', { role: 'img' });
   drawCard(element, card);
   return element;

@@ -1,7 +1,9 @@
 // Teaches trios: a few rounds of choosing the third card, then finding it on full boards.
 import { shakeElements } from './board.js';
-import { ATTRIBUTE_NAMES, createElement, describe, drawCard, explainThird, listWords } from './cards.js';
-import { compareCards, completeTrio, createDeck, shuffle } from './rules.js';
+import {
+  ATTRIBUTE_NAMES, createElement, drawCard, drawMarks, drawStatic, explainThird, listWords, setText,
+} from './cards.js';
+import { completeTrio, createDeck, differences, isTrio, shuffle } from './rules.js';
 
 // In how many attributes the two given cards differ, and what the table shows before an answer.
 const ROUNDS = [
@@ -14,7 +16,7 @@ const ROUNDS = [
 const CHOICES = 4;
 
 // How many clues each full board starts with. The player can ask for the rest one at a time.
-const BOARDS = [{ clues: 1 }, { clues: 0 }, { clues: 0 }];
+const BOARD_CLUES = [1, 0, 0];
 const BOARD_CARDS = 12;
 const BOARD_COLUMNS = 4;
 // Each clue rules out cards by one attribute, in this order.
@@ -39,16 +41,11 @@ let tried;
 let clues;
 let play;
 
-const STEP_COUNT = ROUNDS.length + BOARDS.length;
+const STEP_COUNT = ROUNDS.length + BOARD_CLUES.length;
 
 const isBoard = () => step >= ROUNDS.length;
 const isLastStep = () => step === STEP_COUNT - 1;
-const startingClues = () => (isBoard() ? BOARDS[step - ROUNDS.length].clues : 0);
-
-const isSame = (a, b) => describe(a) === describe(b);
-
-const differences = (a, b) =>
-  compareCards([a, b]).filter(({ values }) => values.size > 1).map(({ name }) => name);
+const startingClues = () => (isBoard() ? BOARD_CLUES[step - ROUNDS.length] : 0);
 
 /** Shows the tutorial where the player left it. `onPlay` is called when they choose to play. */
 export function openTutorial(onPlay) {
@@ -61,7 +58,7 @@ function startStep(newStep) {
   step = newStep;
   puzzle = isBoard() ? dealBoard() : dealRound(ROUNDS[step].differences);
   solved = false;
-  tried = [];
+  tried = new Set();
   clues = startingClues();
   feedback.textContent = '';
   render();
@@ -88,68 +85,67 @@ function dealBoard() {
   for (;;) {
     const cards = shuffle(createDeck()).slice(0, BOARD_CARDS);
     const given = shuffle(cards).slice(0, 2);
-    const third = completeTrio(...given);
     const others = cards.filter((card) => !given.includes(card));
-    const counts = [0, 1, 2, 3, 4].map(
-      (clueCount) => others.filter((card) => fitsClues(card, third, clueCount)).length
+    const third = others.find((card) => isTrio([...given, card]));
+    if (!third || differences(...given).length === 1) continue;
+
+    const counts = Array.from(
+      { length: CLUES.length + 1 },
+      (_, clueCount) => others.filter((card) => fitsClues(card, third, clueCount)).length
     );
-    if (
-      differences(...given).length > 1 &&
-      counts[4] === 1 &&
-      counts.every((count, i) => i === 0 || count < counts[i - 1])
-    ) {
-      return { given, third, cards };
-    }
+    if (counts.every((count, i) => i === 0 || count < counts[i - 1])) return { given, third, cards };
   }
 }
 
 const fitsClues = (card, third, count) =>
   CLUES.slice(0, count).every((name) => card[name] === third[name]);
 
-function choose(card, button) {
+function choose(card) {
   if (solved || puzzle.given.includes(card)) return;
-  if (isSame(card, puzzle.third)) {
+  if (card === puzzle.third) {
     solved = true;
     feedback.textContent = isLastStep()
       ? "That's a trio! You're ready to play."
       : "That's a trio!";
   } else {
     const wrong = differences(card, puzzle.third);
-    if (!tried.includes(card)) tried.push(card);
+    tried.add(card);
     feedback.replaceChildren(
       `The ${listWords(wrong.map((name) => ATTRIBUTE_NAMES[name]))} ${wrong.length > 1 ? "don't" : "doesn't"} fit. `,
       ...explainThird(wrong[0], ...puzzle.given)
     );
-    shakeElements([button]);
   }
   render();
   if (solved) nextButton.focus();
+  else shakeElements([stage.querySelectorAll('button')[puzzle.cards.indexOf(card)]]);
 }
 
 function render() {
   if (isBoard()) renderBoard();
   else renderRound();
 
+  const nextClue = isBoard() ? CLUES[clues] : undefined;
+  nextButton.hidden = !solved && !nextClue;
+  if (solved) nextButton.textContent = isLastStep() ? 'Play' : 'Next';
+  else if (nextClue) nextButton.textContent = `Clue: ${ATTRIBUTE_NAMES[nextClue]}`;
   backButton.hidden = solved || clues === startingClues();
   dots.ariaLabel = `Step ${step + 1} of ${STEP_COUNT}`;
-  dots.replaceChildren(
-    ...Array.from({ length: STEP_COUNT }, (_, i) =>
-      createElement('span', { className: i <= step ? 'filled' : '' })
-    )
-  );
+  drawMarks(dots, step + 1, STEP_COUNT);
   dots.children[ROUNDS.length].classList.add('new-part');
 }
 
 function renderRound() {
   title.textContent = 'Finish the trio';
-  prompt.textContent =
-    'In a trio, each feature is all the same or all different. Which card goes with these two?';
+  setText(
+    prompt,
+    'In a trio, each feature is all the same or all different. Which card goes with these two?'
+  );
 
   const given = createElement('div', { className: 'lesson-row' });
   given.append(
-    ...puzzle.given.map((card) => cardElement('div', card)),
+    ...puzzle.given.map(drawStatic),
     solved
-      ? cardElement('div', puzzle.third)
+      ? drawStatic(puzzle.third)
       : createElement('div', { className: 'card unknown', textContent: '?', role: 'img', ariaLabel: 'third card' })
   );
   const choices = createElement('div', { className: 'lesson-row', role: 'group', ariaLabel: 'Choices' });
@@ -158,19 +154,17 @@ function renderRound() {
 
   const shown = solved ? 'answers' : ROUNDS[step].table;
   table.hidden = shown === 'hidden';
-  table.tBodies[0].replaceChildren(...compareCards(puzzle.given).map(({ name }) => tableRow(name, shown)));
-
-  nextButton.hidden = !solved;
-  nextButton.textContent = 'Next';
+  table.tBodies[0].replaceChildren(...Object.keys(ATTRIBUTE_NAMES).map((name) => tableRow(name, shown)));
 }
 
 function renderBoard() {
   const lastClue = clues === CLUES.length;
   title.textContent = 'On a full board';
   if (clues === 0) {
-    prompt.textContent = 'Two cards are picked. Find the third one yourself, or ask for a clue.';
+    setText(prompt, 'Two cards are picked. Find the third one yourself, or ask for a clue.');
   } else {
-    prompt.replaceChildren(
+    setText(
+      prompt,
       ...(clues === startingClues() ? ['Two cards are picked. '] : []),
       ...explainThird(CLUES[clues - 1], ...puzzle.given),
       ...(lastClue && !solved ? [' One card is left. Pick it!'] : [])
@@ -183,9 +177,6 @@ function renderBoard() {
   showCards(board);
 
   table.hidden = true;
-  nextButton.hidden = lastClue && !solved;
-  if (solved) nextButton.textContent = isLastStep() ? 'Play' : 'Next';
-  else if (!lastClue) nextButton.textContent = `Clue: ${ATTRIBUTE_NAMES[CLUES[clues]]}`;
 }
 
 /** Replaces the cards, keeping keyboard focus on the same one. */
@@ -195,21 +186,16 @@ function showCards(...rows) {
   if (focused >= 0) stage.querySelectorAll('button')[focused]?.focus();
 }
 
-function cardElement(tag, card) {
-  const element = createElement(tag, tag === 'div' ? { role: 'img' } : {});
-  drawCard(element, card);
-  return element;
-}
-
 function choiceButton(card) {
-  const button = cardElement('button', card);
-  const isAnswer = isSame(card, puzzle.third);
+  const button = createElement('button', {});
+  drawCard(button, card);
+  const isAnswer = card === puzzle.third;
   const isPicked = puzzle.given.includes(card) || (isBoard() && solved && isAnswer);
   if (isBoard()) button.ariaPressed = isPicked;
   const isRuledOut =
-    tried.includes(card) || (solved && !isAnswer) || !fitsClues(card, puzzle.third, clues);
+    tried.has(card) || (solved && !isAnswer) || !fitsClues(card, puzzle.third, clues);
   if (isRuledOut && !isPicked) ruleOut(button);
-  button.addEventListener('click', () => choose(card, button));
+  button.addEventListener('click', () => choose(card));
   return button;
 }
 
