@@ -1,7 +1,7 @@
 // The ball on the arrow. It must be picked up at the start, and rolls back
 // there when let go. Positions are in pixels from the start of the arrow.
 
-const PUSH_MS = 180;
+const PUSH_MS = 380;
 // After a push, the gap between ball and finger closes by this share of any
 // finger movement.
 const CATCH_UP = 0.5;
@@ -61,7 +61,7 @@ export class Ball {
     this.pushing = true;
     const step = (now) => {
       const share = length ? Math.min(1, Math.max(0, now - began) / length) : 1;
-      const pushed = from + (x - from) * (1 - (1 - share) ** 3);
+      const pushed = from + (x - from) * (0.5 - 0.5 * Math.cos(Math.PI * share));
       this.pushing = share < 1;
       this.lead = Math.max(0, pushed - this.base);
       if (this.pushing) this.frame = requestAnimationFrame(step);

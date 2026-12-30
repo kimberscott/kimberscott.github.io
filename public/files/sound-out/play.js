@@ -41,7 +41,8 @@ function showWord(next) {
   stops = [];
   for (const [text, sound] of WORDS[word]) {
     const letter = document.createElement('span');
-    letter.textContent = text;
+    // Adding a combining macron draws the line over a long vowel.
+    letter.textContent = SOUNDS[sound]?.line ? `${text}\u0304`.normalize() : text;
     letters.append(letter);
     if (!sound) {
       letter.className = 'silent';
@@ -66,7 +67,8 @@ function showWord(next) {
 
 // Each sound's zone starts halfway from the letter before it. A silent letter
 // has no zone, so the sound before it carries on underneath. A caret's zone
-// starts at the caret, so its sound and the push come together.
+// starts at the caret, so its sound and the push come together, and the next zone
+// starts just after it, so the two sounds join however slowly the ball rolls.
 function measure() {
   const left = track.getBoundingClientRect().left;
   const nearest = ball.element.offsetWidth * 0.6; // Room to pick up the ball in silence.
@@ -76,8 +78,11 @@ function measure() {
     const stop = stops.find((s) => s.letter === letter);
     if (stop) {
       stop.x = box.left + box.width / 2 - left;
+      const before = stops[stops.indexOf(stop) - 1];
       const edge = previousRight === null ? box.left : (previousRight + box.left) / 2;
-      stop.from = stop.caret ? stop.x - 6 : Math.min(stop.x, Math.max(nearest, edge - left));
+      if (stop.caret) stop.from = stop.x - 6;
+      else if (before?.caret) stop.from = before.x + 6;
+      else stop.from = Math.min(stop.x, Math.max(nearest, edge - left));
       stop.mark.style.left = `${stop.x}px`;
     }
     previousRight = box.right;

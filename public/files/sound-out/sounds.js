@@ -2,13 +2,14 @@
 //
 //   quick  true if the sound can't be held (t, k)
 //   level  the loudness (RMS) a held sound is evened out to
+//   line   true to draw a line over the letters, for a long vowel
 //
 // Each needs a recording in sounds/, made with the tools in tools/sound-out/.
 export const SOUNDS = {
   m: { level: 0.13 },
   s: { level: 0.06 },
   a: { level: 0.13 },
-  ee: { level: 0.13 },
+  ee: { level: 0.13, line: true },
   t: { quick: true },
   k: { quick: true },
 };
