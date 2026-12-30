@@ -36,6 +36,11 @@ export function isTrio(cards) {
   return compareCards(cards).every(({ values }) => values.size !== 2);
 }
 
+/** The names of the attributes in which two cards differ. */
+export function differences(a, b) {
+  return Object.keys(ATTRIBUTES).filter((name) => a[name] !== b[name]);
+}
+
 /** The one card that makes a trio with two different cards. */
 export function completeTrio(a, b) {
   return Object.fromEntries(
@@ -61,8 +66,7 @@ export function pairUp([a, b, c, d]) {
     [[a, d], [b, c]],
   ].map((pairs) => {
     const missing = pairs.map((pair) => completeTrio(...pair));
-    const mismatches = Object.keys(ATTRIBUTES).filter((name) => missing[0][name] !== missing[1][name]);
-    return { pairs, missing, mismatches };
+    return { pairs, missing, mismatches: differences(...missing) };
   });
   return splits.reduce((best, split) =>
     split.mismatches.length < best.mismatches.length ? split : best

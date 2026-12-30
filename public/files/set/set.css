@@ -118,6 +118,9 @@ h1 { flex: 1; font-size: 1.05rem; }
 #settings input:checked { background: var(--text); }
 #settings input:checked::before { translate: 0.95rem; }
 
+/* These stand in for each other, and their contents are laid out as part of the page. */
+#play, #tutorial { display: contents; }
+
 main {
   position: relative;
   display: grid;
@@ -127,7 +130,7 @@ main {
 #modes {
   grid-area: modes;
   display: grid;
-  grid-template-columns: 1fr 1.25fr 1.25fr;
+  grid-template-columns: 1.2fr 0.85fr 1.05fr 1.3fr;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -144,18 +147,18 @@ main {
 #modes label:has(:checked) { background: var(--raised); font-weight: 600; }
 #modes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 
-#status {
+#status, #tutorial_intro {
   grid-area: status;
   display: grid;
-  grid-template: 'goal progress' 'message clock' / 1fr auto;
   align-items: center;
   margin: 0.5rem 0;
 }
+#status { grid-template: 'goal progress' 'message clock' / 1fr auto; }
 #goal { grid-area: goal; font-size: 1.4rem; font-weight: 600; line-height: 1.25; }
 #progress { grid-area: progress; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; color: var(--muted); font-size: 0.9rem; }
 #pips { display: flex; gap: 0.25rem; }
 #pips span { width: 0.75rem; height: 1.1rem; border: 1px solid var(--text); border-radius: 3px; }
-#pips .filled { background: var(--text); }
+:is(#pips, #tutorial_dots) .filled { background: var(--text); }
 #message { grid-area: message; min-height: 1.4em; font-size: 0.95rem; }
 #message.quiet { color: var(--muted); }
 #status:has(#clock[hidden]) #message { grid-column: 1 / -1; }
@@ -171,20 +174,23 @@ main {
 }
 #pause .icon { width: 1rem; height: 1rem; }
 
-#board {
-  --card-height: (var(--board-height) - 2 * var(--gap)) / 3;
+#board, #tutorial_stage { grid-area: board; }
+
+.board, .lesson-row {
   --card-width: min(
     8rem,
     (var(--board-width) - (var(--columns) - 1) * var(--gap)) / var(--columns),
     max(3.4rem, var(--card-height) * 2 / 3)
   );
-  grid-area: board;
   display: grid;
-  grid-template-rows: repeat(3, auto);
   grid-auto-flow: column;
   grid-auto-columns: var(--card-width);
   gap: var(--gap);
   justify-content: center;
+}
+.board {
+  --card-height: (var(--board-height) - 2 * var(--gap)) / 3;
+  grid-template-rows: repeat(3, auto);
   align-content: start;
 }
 
@@ -207,7 +213,7 @@ main {
 .card:focus-visible { outline-color: var(--card-focus); outline-offset: -6px; }
 
 @media (hover: hover) {
-  :not(.blank) > .card[aria-pressed='false']:hover { background: var(--card-hover); }
+  :not(.blank) > button.card:not([aria-pressed='true'], .ruled-out):hover { background: var(--card-hover); }
 }
 
 /* Card colors are part of the game, so states are shown around a card and never tint it. */
@@ -260,14 +266,14 @@ main {
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
-#actions button, dialog button {
+:is(#actions, #tutorial_buttons, dialog) button {
   padding: 0.55rem 1rem;
   border: 1px solid var(--text);
   border-radius: 0.5rem;
   background: none;
   font-weight: 600;
 }
-#actions #hint { background: var(--text); color: var(--bg); }
+#actions #hint, #tutorial_buttons #tutorial_next { background: var(--text); color: var(--bg); }
 
 #score {
   grid-area: score;
@@ -292,6 +298,34 @@ summary:hover { color: var(--accent); }
 .pairings { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
 /* Small enough for both pairs to fit side by side on a phone. */
 .pairings .card { flex-basis: 2.6rem; }
+
+#tutorial_intro { grid-template: 'title dots' 'prompt prompt' / 1fr auto; }
+#tutorial_title { grid-area: title; font-size: 1.4rem; line-height: 1.25; }
+/* Room for the longest prompt, so that a new one doesn't move the cards. */
+#tutorial_prompt { grid-area: prompt; min-height: 2.8em; margin-top: 0.2rem; font-size: 0.95rem; }
+#tutorial_stage { --board-height: 100svh - 20.5rem; }
+
+/* Two rows of cards take the place of the board's three. */
+.lesson-row {
+  --columns: 4;
+  --card-height: (var(--board-height) - 8.8rem) / 2;
+}
+.lesson-row + .lesson-row { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.unknown { border: 2px dashed var(--muted); background: none; font-size: 1.75rem; }
+.ruled-out { opacity: 0.3; }
+
+#tutorial_panel { grid-area: actions; margin-top: 0.75rem; font-size: 0.95rem; }
+#tutorial_table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+#tutorial_table :is(th, td) { padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; }
+#tutorial_table th { color: var(--muted); font-weight: normal; }
+#tutorial_table tbody th { text-transform: capitalize; }
+#tutorial_table td:last-child { font-weight: 600; }
+#tutorial_feedback { min-height: 1.4em; margin: 0.4rem 0; }
+#tutorial_buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; min-height: 2.6rem; }
+#tutorial_dots { grid-area: dots; display: flex; gap: 0.4rem; }
+#tutorial_dots span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
+/* A gap before the full boards. */
+#tutorial_dots .new-part { margin-left: 0.4rem; }
 
 dialog {
   max-width: min(30rem, 100vw - 2rem);
@@ -353,10 +387,19 @@ dialog form { margin-top: 1rem; text-align: right; }
     border-top: 1px solid var(--line);
   }
   #last_answer { margin-top: 1.25rem; }
+
+  #tutorial_intro { grid-template: 'title' 'prompt' 'dots' / 1fr; margin: 1.25rem 0; }
+  #tutorial_title { font-size: 1.75rem; }
+  #tutorial_prompt { min-height: 5.6em; }
+  #tutorial_stage { --board-height: inherit; }
+  #tutorial_feedback { min-height: 2.8em; }
+  #tutorial_panel { grid-row: actions / last_answer; margin: 0; }
+  .lesson-row { --card-height: (var(--board-height) - 3rem) / 2; }
+  .lesson-row + .lesson-row { margin-top: 1rem; padding-top: 1rem; }
 }
 
 /* These colors are replaced by the system's, which would hide what is selected. */
 @media (forced-colors: active) {
   .card[aria-pressed='true'], #modes label:has(:checked), #settings :checked { outline: 3px solid Highlight; }
-  #pips .filled { background: CanvasText; forced-color-adjust: none; }
+  :is(#pips, #tutorial_dots) .filled { background: CanvasText; forced-color-adjust: none; }
 }
