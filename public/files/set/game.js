@@ -1,4 +1,4 @@
-import { GOALS, createDeck, findAnswer, shuffle, splitHyperset } from './rules.js';
+import { GOALS, createDeck, findAnswer, shuffle, splitBridge } from './rules.js';
 
 const ROWS = 3;
 const STARTING_CARDS = 12;
@@ -7,9 +7,9 @@ const TIMEOUT_MS = 2500;
 
 // The goals in each mode, in the order they take turns.
 const MODES = {
-  set: ['set'],
-  hyperset: ['hyperset'],
-  alternating: ['set', 'hyperset'],
+  trio: ['trio'],
+  bridge: ['bridge'],
+  alternating: ['trio', 'bridge'],
 };
 
 // By the number of cards that would be dealt.
@@ -19,10 +19,10 @@ const SHAPE_PATHS = {
   oval: 'M13 0H41A13 13 0 0 1 41 26H13A13 13 0 0 1 13 0Z',
   diamond: 'M0 13L27 0L54 13L27 26Z',
   squiggle:
-    'M8 6.5C18 -6.5 36 19.5 46 6.5C54 2.2 54 10.8 46 19.5C36 32.5 18 6.5 8 19.5C0 23.8 0 15.2 8 6.5Z',
+    'M6 3.4C16 -8.1 38 14.9 48 3.4C53 -2.4 58 11.1 48 22.6C38 34.1 16 11.1 6 22.6C1 28.4 -4 14.9 6 3.4Z',
 };
 
-const EXAMPLE_HYPERSET = [
+const EXAMPLE_BRIDGE = [
   { number: 1, color: 'red', texture: 'solid', shape: 'oval' },
   { number: 2, color: 'red', texture: 'solid', shape: 'oval' },
   { number: 3, color: 'red', texture: 'striped', shape: 'oval' },
@@ -36,8 +36,8 @@ const progress = document.querySelector('#progress');
 const pips = document.querySelector('#pips');
 const picked = document.querySelector('#picked');
 const counts = {
-  set: document.querySelector('#set_count'),
-  hyperset: document.querySelector('#hyperset_count'),
+  trio: document.querySelector('#trio_count'),
+  bridge: document.querySelector('#bridge_count'),
 };
 const hintCount = document.querySelector('#hint_count');
 const missCount = document.querySelector('#miss_count');
@@ -48,7 +48,7 @@ const explanation = document.querySelector('#explanation');
 const explainedPairs = document.querySelector('#pairs');
 const rules = document.querySelector('#rules');
 
-let mode = 'set';
+let mode = 'trio';
 // Which of the mode's goals is current.
 let turn;
 let deck;
@@ -75,7 +75,7 @@ function startGame() {
   timeout = undefined;
   deck = shuffle(createDeck());
   slots = deck.splice(0, STARTING_CARDS);
-  found = { set: 0, hyperset: 0 };
+  found = { trio: 0, bridge: 0 };
   hints = 0;
   misses = 0;
   startMode();
@@ -123,9 +123,9 @@ function toggleCard(index) {
       found[goal]++;
       turn++;
       hint = null;
-      explained = goal === 'hyperset' ? cards : null;
+      explained = goal === 'bridge' ? cards : null;
       replaceCards(chosen);
-      note = `${goal === 'set' ? 'Set!' : 'Hyperset!'} ${checkForEnd()}`.trim();
+      note = `${goal === 'trio' ? 'Trio!' : 'Bridge!'} ${checkForEnd()}`.trim();
     } else {
       misses++;
       note = `Timeout: that's not a ${goal}!`;
@@ -191,7 +191,7 @@ function giveHint() {
       note = `Hint: ${revealed.size} of the ${answer.length} cards in a ${goal}.`;
     } else {
       note = `Hint: here's a whole ${goal}.`;
-      if (goal === 'hyperset') explained = answer.map((i) => slots[i]);
+      if (goal === 'bridge') explained = answer.map((i) => slots[i]);
     }
   }
   render();
@@ -216,7 +216,7 @@ function render() {
   setText(message, note || (nextGoal === goal ? '' : `Then a ${nextGoal}`));
   message.classList.toggle('quiet', !note);
   explanation.hidden = !explained;
-  explainedPairs.replaceChildren(...(explained ? [renderHyperset(explained)] : []));
+  explainedPairs.replaceChildren(...(explained ? [renderBridge(explained)] : []));
 
   for (const [name, output] of Object.entries(counts)) {
     setText(output, countOf(found[name], name));
@@ -279,9 +279,9 @@ function describe({ number, color, texture, shape }) {
   return countOf(number, `${texture} ${color} ${shape}`);
 }
 
-/** Shows a hyperset as two pairs of cards pointing at the card that completes a set with each. */
-function renderHyperset(cards) {
-  const { pairs: [pair, otherPair], missing } = splitHyperset(cards);
+/** Shows a bridge as two pairs of cards pointing at the card that completes a trio with each. */
+function renderBridge(cards) {
+  const { pairs: [pair, otherPair], missing } = splitBridge(cards);
 
   const drawStatic = (card) => {
     const element = createElement('div', { role: 'img' });
@@ -295,9 +295,9 @@ function renderHyperset(cards) {
   missingCard.ariaLabel = `both pairs need ${describe(missing)}`;
 
   const row = createElement('div', {
-    className: 'hyperset-pairs',
+    className: 'bridge-pairs',
     role: 'group',
-    ariaLabel: 'Hyperset: two pairs that need the same third card',
+    ariaLabel: 'Bridge: two pairs that need the same third card',
   });
   row.append(
     ...pair.map(drawStatic), arrow('→'), missingCard, arrow('←'), ...otherPair.map(drawStatic)
@@ -313,5 +313,5 @@ modes.addEventListener('change', (event) => {
   mode = event.target.value;
   startMode();
 });
-document.querySelector('#example').append(renderHyperset(EXAMPLE_HYPERSET));
+document.querySelector('#example').append(renderBridge(EXAMPLE_BRIDGE));
 startGame();

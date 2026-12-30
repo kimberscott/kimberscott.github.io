@@ -22,15 +22,15 @@ export function shuffle(items) {
   return result;
 }
 
-/** Three cards are a set if each attribute is all the same or all different. */
-export function isSet(cards) {
+/** Three cards are a trio if each attribute is all the same or all different. */
+export function isTrio(cards) {
   return Object.keys(ATTRIBUTES).every(
     (name) => new Set(cards.map((card) => card[name])).size !== 2
   );
 }
 
-/** The one card that makes a set with two different cards. */
-export function completeSet(a, b) {
+/** The one card that makes a trio with two different cards. */
+export function completeTrio(a, b) {
   return Object.fromEntries(
     Object.entries(ATTRIBUTES).map(([name, values]) => [
       name,
@@ -42,30 +42,30 @@ export function completeSet(a, b) {
 }
 
 /**
- * Splits four different cards into two pairs that would each make a set with the same missing
- * card. Returns the pairs and the missing card, or null if the cards are not a hyperset. At most
+ * Splits four different cards into two pairs that would each make a trio with the same missing
+ * card. Returns the pairs and the missing card, or null if the cards are not a bridge. At most
  * one split works, and the missing card is never one of the four.
  */
-export function splitHyperset([a, b, c, d]) {
+export function splitBridge([a, b, c, d]) {
   const splits = [
     [[a, b], [c, d]],
     [[a, c], [b, d]],
     [[a, d], [b, c]],
   ];
   for (const pairs of splits) {
-    const missing = completeSet(...pairs[0]);
-    if (isSet([...pairs[1], missing])) return { pairs, missing };
+    const missing = completeTrio(...pairs[0]);
+    if (isTrio([...pairs[1], missing])) return { pairs, missing };
   }
   return null;
 }
 
-export function isHyperset(cards) {
-  return splitHyperset(cards) !== null;
+export function isBridge(cards) {
+  return splitBridge(cards) !== null;
 }
 
 export const GOALS = {
-  set: { size: 3, isAnswer: isSet },
-  hyperset: { size: 4, isAnswer: isHyperset },
+  trio: { size: 3, isAnswer: isTrio },
+  bridge: { size: 4, isAnswer: isBridge },
 };
 
 /**

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Game of SET</title>
+  <title>Trio game</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="set.css">
   <script type="module" src="game.js"></script>
@@ -19,14 +19,14 @@
   <div id="game">
     <header>
       <a href="/" aria-label="Kim Scott, home"><span aria-hidden="true">←</span><span class="site-name"> Kim Scott</span></a>
-      <h1>The Game of SET</h1>
+      <h1>Trio game</h1>
       <button id="how_to_play" class="plain">How to play</button>
       <button id="restart" class="plain">New game</button>
     </header>
     <main>
       <fieldset id="modes" aria-label="Look for">
-        <label><input type="radio" name="mode" value="set" autocomplete="off" checked>Set</label>
-        <label><input type="radio" name="mode" value="hyperset" autocomplete="off">Hyperset</label>
+        <label><input type="radio" name="mode" value="trio" autocomplete="off" checked>Trio</label>
+        <label><input type="radio" name="mode" value="bridge" autocomplete="off">Bridge</label>
         <label><input type="radio" name="mode" value="alternating" autocomplete="off">Alternate</label>
       </fieldset>
       <div id="status">
@@ -40,8 +40,8 @@
         <button id="deal_more">Three more!</button>
       </div>
       <p id="score">
-        <output id="set_count"></output>
-        <output id="hyperset_count"></output>
+        <output id="trio_count"></output>
+        <output id="bridge_count"></output>
         <output id="hint_count"></output>
         <output id="miss_count"></output>
       </p>
@@ -53,10 +53,10 @@
   </div>
   <dialog id="rules" aria-labelledby="rules_title">
     <h2 id="rules_title">How to play</h2>
-    <p>In a <strong>set</strong> of three cards, each feature (number, color, shading and shape)
-      is either the same on all three cards or different on all three.</p>
-    <p>Any two cards have exactly one third card that completes a set. A
-      <strong>hyperset</strong> is four cards that split into two pairs, where both pairs need the
+    <p>In a <strong>trio</strong> (or "set") of three cards, each feature (number, color, shading
+      and shape) is either the same on all three cards or different on all three.</p>
+    <p>Any two cards have exactly one third card that completes a trio. A <strong>bridge</strong>
+      (or "hyperset") is four cards that split into two pairs, where both pairs need the
       <em>same</em> third card. That card doesn't have to be on the board. For example:</p>
     <div id="example"></div>
     <form method="dialog"><button>Close</button></form>

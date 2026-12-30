@@ -217,7 +217,7 @@ main {
 #explanation p { margin-top: 0.3rem; text-align: center; text-wrap: balance; }
 
 /* pair of cards, arrow, missing card, arrow, pair of cards */
-.hyperset-pairs {
+.bridge-pairs {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -225,8 +225,8 @@ main {
   max-width: 20rem;
   margin: 0 auto;
 }
-.hyperset-pairs .card { flex: 0 1 3rem; min-width: 0; }
-.hyperset-pairs .missing { border: 2px dashed var(--card-ink); }
+.bridge-pairs .card { flex: 0 1 3rem; min-width: 0; }
+.bridge-pairs .missing { border: 2px dashed var(--card-ink); }
 
 dialog {
   max-width: min(30rem, 100vw - 2rem);
