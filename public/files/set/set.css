@@ -339,6 +339,8 @@ main:not(.learning) > .lesson { display: none !important; }
 #tutorial_dots { grid-area: dots; display: flex; gap: 0.4rem; }
 #tutorial_dots span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
 #tutorial_dots .filled { background: var(--text); }
+/* A gap before the full boards. */
+#tutorial_dots .new-part { margin-left: 0.4rem; }
 
 dialog {
   max-width: min(30rem, 100vw - 2rem);
