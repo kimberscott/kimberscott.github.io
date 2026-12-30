@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { timedNotes } from '../engine/theory.js';
-import { PITCH_LEVELS } from '../engine/levels.js';
-import { describeDifferences, differences, notesChanged, rhythmDifference, shapeDifference } from '../engine/questions.js';
-import { drawPhrase, needsTwoLines, spokenNotation } from '../view/notation.js';
-import { schedule } from '../view/sound.js';
+import { timedNotes } from '../../../public/files/music-match/engine/theory.js';
+import { PITCH_LEVELS } from '../../../public/files/music-match/engine/levels.js';
+import { describeDifferences, differences, notesChanged, rhythmDifference, shapeDifference } from '../../../public/files/music-match/engine/questions.js';
+import { drawPhrase, needsTwoLines, spokenNotation } from '../../../public/files/music-match/view/notation.js';
+import { schedule } from '../../../public/files/music-match/view/sound.js';
 import { LETTER_SEMITONES, label, pairs, questionsFor, soundByTick } from './questions.js';
 
 /* Reads a drawn score back into notes, using only what a reader can see. */

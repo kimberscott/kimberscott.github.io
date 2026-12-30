@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEYS, heardAs } from '../engine/theory.js';
+import { KEYS, heardAs } from '../../../public/files/music-match/engine/theory.js';
 
 test('phrases that only look different count as the same sound', () => {
   const phrase = (bar, pitches, tie = false) => ({

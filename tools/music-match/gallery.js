@@ -1,8 +1,8 @@
-import { seededRandom } from './engine/random.js';
-import { KEYS } from './engine/theory.js';
-import { RHYTHM_LEVELS } from './engine/levels.js';
-import { randomMelody, rhythmWithNotes } from './engine/phrases.js';
-import { drawPhrase } from './view/notation.js';
+import { seededRandom } from '../../public/files/music-match/engine/random.js';
+import { KEYS } from '../../public/files/music-match/engine/theory.js';
+import { RHYTHM_LEVELS } from '../../public/files/music-match/engine/levels.js';
+import { randomMelody, rhythmWithNotes } from '../../public/files/music-match/engine/phrases.js';
+import { drawPhrase } from '../../public/files/music-match/view/notation.js';
 
 const seed = Number(new URLSearchParams(location.search).get('seed') ?? 1);
 const random = seededRandom(seed);

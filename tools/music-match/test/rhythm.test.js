@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RHYTHM_LEVELS } from '../engine/levels.js';
+import { RHYTHM_LEVELS } from '../../../public/files/music-match/engine/levels.js';
 import { checkMode } from './checks.js';
 import { LEVELS } from './questions.js';
 

@@ -1,7 +1,7 @@
 /* The questions to check, and an independent way to work out their sound. */
 
-import { seededRandom } from '../engine/random.js';
-import { MODES, makeQuestion } from '../engine/questions.js';
+import { seededRandom } from '../../../public/files/music-match/engine/random.js';
+import { MODES, makeQuestion } from '../../../public/files/music-match/engine/questions.js';
 
 const PER_SETTING = 250;
 export const LEVELS = [1, 2, 3, 4];
