@@ -54,7 +54,7 @@ header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 0.75rem;
+  gap: 0 clamp(0.4rem, 2.5vw, 0.75rem);
   margin-bottom: 0.6rem;
   font-size: 0.9rem;
   white-space: nowrap;
@@ -66,7 +66,57 @@ h1 { flex: 1; font-size: 1.05rem; }
 
 .plain { padding: 0.25rem 0; border: 0; background: none; color: var(--muted); }
 .plain:hover { color: var(--accent); }
-.plain[aria-pressed='true'] { color: var(--text); font-weight: 600; }
+
+.icon {
+  display: block;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#settings_button { align-self: center; anchor-name: --settings; }
+#settings {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--text);
+}
+/* Without anchor positioning, the menu opens in the middle of the page. */
+@supports (position-area: bottom span-left) {
+  #settings {
+    position-anchor: --settings;
+    position-area: bottom span-left;
+    inset: auto;
+    margin: 0.3rem 0;
+  }
+}
+#settings label { display: flex; align-items: center; gap: 1.5rem; cursor: pointer; }
+#settings input {
+  appearance: none;
+  width: 2.2rem;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0.15rem;
+  border-radius: 1rem;
+  background: var(--muted);
+  outline: none;
+  cursor: pointer;
+}
+#settings input::before {
+  content: '';
+  display: block;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: var(--bg);
+}
+#settings input:checked { background: var(--text); }
+#settings input:checked::before { translate: 0.95rem; }
 
 main {
   position: relative;
@@ -97,28 +147,29 @@ main {
 #status {
   grid-area: status;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template: 'goal progress' 'message clock' / 1fr auto;
   align-items: center;
   margin: 0.5rem 0;
 }
-#goal { font-size: 1.4rem; font-weight: 600; line-height: 1.25; }
-#progress { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.9rem; }
+#goal { grid-area: goal; font-size: 1.4rem; font-weight: 600; line-height: 1.25; }
+#progress { grid-area: progress; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; color: var(--muted); font-size: 0.9rem; }
 #pips { display: flex; gap: 0.25rem; }
 #pips span { width: 0.75rem; height: 1.1rem; border: 1px solid var(--text); border-radius: 3px; }
 #pips .filled { background: var(--text); }
-#message { min-height: 1.4em; font-size: 0.95rem; }
+#message { grid-area: message; min-height: 1.4em; font-size: 0.95rem; }
 #message.quiet { color: var(--muted); }
 #status:has(#clock[hidden]) #message { grid-column: 1 / -1; }
-#clock { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+#clock { grid-area: clock; display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; line-height: 1.2; }
 #time { font-variant-numeric: tabular-nums; }
 #pause {
-  min-width: 4.6rem;
-  padding: 0.1rem 0.6rem;
+  /* Taller than its line without taking up more room, so that showing the clock moves nothing. */
+  margin: -0.4rem 0;
+  padding: 0.25rem 0.5rem;
   border: 1px solid var(--line);
   border-radius: 0.35rem;
   background: var(--raised);
-  font-size: 0.85rem;
 }
+#pause .icon { width: 1rem; height: 1rem; }
 
 #board {
   --card-height: (var(--board-height) - 2 * var(--gap)) / 3;
@@ -282,12 +333,15 @@ dialog form { margin-top: 1rem; text-align: right; }
     column-gap: var(--panel-gap);
   }
 
-  #status { display: block; margin: 1.25rem 0; }
+  #status {
+    grid-template: 'goal goal' 'progress clock' 'message message' / 1fr auto;
+    margin: 1.25rem 0;
+  }
   #goal { font-size: 1.75rem; }
   /* Room for a two-line message, so that messages don't move the buttons. */
   #message { min-height: 2.8em; margin-top: 0.6rem; }
-  #progress { margin-top: 0.5rem; }
-  #clock { justify-content: flex-start; margin-top: 0.25rem; font-size: 1.1rem; }
+  :is(#progress, #clock) { margin-top: 0.5rem; }
+  #progress { justify-content: flex-start; }
 
   #actions { grid-template-columns: 1fr; margin: 0; }
 
@@ -303,6 +357,6 @@ dialog form { margin-top: 1rem; text-align: right; }
 
 /* These colors are replaced by the system's, which would hide what is selected. */
 @media (forced-colors: active) {
-  .card[aria-pressed='true'], #modes label:has(:checked) { outline: 3px solid Highlight; }
+  .card[aria-pressed='true'], #modes label:has(:checked), #settings :checked { outline: 3px solid Highlight; }
   #pips .filled { background: CanvasText; forced-color-adjust: none; }
 }

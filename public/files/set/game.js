@@ -18,6 +18,9 @@ const MODES = {
 // By the number of cards that would be dealt.
 const DEAL_LABELS = ['No more cards!', 'One more!', 'Two more!', 'Three more!'];
 
+const PAUSE_ICON = 'M8 5v14M16 5v14';
+const RESUME_ICON = 'M8 5v14l11-7z';
+
 const EXAMPLE_BRIDGE = [
   { number: 1, color: 'red', texture: 'solid', shape: 'oval' },
   { number: 2, color: 'red', texture: 'solid', shape: 'oval' },
@@ -254,11 +257,12 @@ function render() {
   dealButton.disabled = blocked || deck.length === 0;
   dealButton.textContent = DEAL_LABELS[Math.min(CARDS_PER_DEAL, deck.length)];
 
-  const timed = timerToggle.ariaPressed === 'true';
+  const timed = timerToggle.checked;
   stopwatch.running = timed && !paused && !over;
   clock.hidden = !timed;
   pauseButton.disabled = timeout !== undefined || over;
-  pauseButton.textContent = paused ? 'Resume' : 'Pause';
+  pauseButton.ariaLabel = paused ? 'Resume' : 'Pause';
+  pauseButton.querySelector('path').setAttribute('d', paused ? RESUME_ICON : PAUSE_ICON);
   renderTime();
 }
 
@@ -294,8 +298,7 @@ modes.addEventListener('change', (event) => {
   mode = event.target.value;
   startMode();
 });
-timerToggle.addEventListener('click', () => {
-  timerToggle.ariaPressed = timerToggle.ariaPressed !== 'true';
+timerToggle.addEventListener('change', () => {
   paused = false;
   render();
 });

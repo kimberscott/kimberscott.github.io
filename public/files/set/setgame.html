@@ -21,8 +21,13 @@
       <a href="/" aria-label="Kim Scott, home"><span aria-hidden="true">←</span><span class="site-name"> Kim Scott</span></a>
       <h1>Trio game</h1>
       <button id="how_to_play" class="plain">How to play</button>
-      <button id="timer_toggle" class="plain" aria-pressed="false">Timer</button>
       <button id="restart" class="plain">New game</button>
+      <button id="settings_button" class="plain" popovertarget="settings" aria-label="Settings">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+      </button>
+      <div id="settings" popover>
+        <label>Timer <input id="timer_toggle" type="checkbox" role="switch" autocomplete="off" checked></label>
+      </div>
     </header>
     <main>
       <fieldset id="modes" aria-label="Look for">
@@ -36,7 +41,9 @@
         <p id="message" role="status"></p>
         <p id="clock">
           <span id="time" role="timer"></span>
-          <button id="pause">Pause</button>
+          <button id="pause">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
+          </button>
         </p>
       </div>
       <div id="board" role="group" aria-label="Cards"></div>
