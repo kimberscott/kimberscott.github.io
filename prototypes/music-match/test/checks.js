@@ -240,5 +240,24 @@ export function checkMode(mode) {
     }
   });
 
+  test('notes and clicks are louder on the first beat of each bar, and only there', () => {
+    for (const question of questions.filter((_, i) => i % 20 === 0)) {
+      const phrase = question.choices[question.answer];
+      const [beats] = phrase.rhythm.meter;
+      const plan = schedule(phrase, { beatsPerMinute: 88, keepBeat: true, chordFirst: false });
+      const { notes } = soundByTick(phrase);
+      const groups = [
+        plan.notes.map(({ loudness }, i) => [notes[i].onset % (beats * 4) === 0, loudness]),
+        plan.clicks.slice(0, beats).map(({ loudness }, i) => [i === 0, loudness]),
+        plan.clicks.slice(beats).map(({ loudness }, i) => [i % beats === 0, loudness]),
+      ];
+      for (const group of groups) {
+        const first = group.filter(([isFirst]) => isFirst).map(([, loudness]) => loudness);
+        const others = group.filter(([isFirst]) => !isFirst).map(([, loudness]) => loudness);
+        assert.ok(Math.min(...first) > Math.max(...others), label(question));
+      }
+    }
+  });
+
   return questions;
 }
