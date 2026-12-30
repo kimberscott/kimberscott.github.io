@@ -43,8 +43,8 @@ export function completeSet(a, b) {
 
 /**
  * Splits four different cards into two pairs that would each make a set with the same missing
- * card, or returns null if they are not a hyperset. At most one split works, and the missing card
- * is never one of the four.
+ * card. Returns the pairs and the missing card, or null if the cards are not a hyperset. At most
+ * one split works, and the missing card is never one of the four.
  */
 export function splitHyperset([a, b, c, d]) {
   const splits = [
@@ -52,10 +52,11 @@ export function splitHyperset([a, b, c, d]) {
     [[a, c], [b, d]],
     [[a, d], [b, c]],
   ];
-  return splits.find(([pair, otherPair]) => {
-    const missing = completeSet(...pair);
-    return isSet([...otherPair, missing]);
-  }) ?? null;
+  for (const pairs of splits) {
+    const missing = completeSet(...pairs[0]);
+    if (isSet([...pairs[1], missing])) return { pairs, missing };
+  }
+  return null;
 }
 
 export function isHyperset(cards) {

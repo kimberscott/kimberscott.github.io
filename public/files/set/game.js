@@ -1,4 +1,4 @@
-import { GOALS, completeSet, createDeck, findAnswer, shuffle, splitHyperset } from './rules.js';
+import { GOALS, createDeck, findAnswer, shuffle, splitHyperset } from './rules.js';
 
 const ROWS = 3;
 const STARTING_CARDS = 12;
@@ -12,7 +12,8 @@ const MODES = {
   alternating: ['set', 'hyperset'],
 };
 
-const SMALL_NUMBERS = ['No', 'One', 'Two', 'Three'];
+// By the number of cards that would be dealt.
+const DEAL_LABELS = ['No more cards!', 'One more!', 'Two more!', 'Three more!'];
 
 const SHAPE_PATHS = {
   oval: 'M13 0H41A13 13 0 0 1 41 26H13A13 13 0 0 1 13 0Z',
@@ -79,26 +80,28 @@ function startMode() {
   turn = 0;
   selected = new Set();
   hint = null;
-  note = '';
   explained = null;
-  checkForEnd();
+  note = checkForEnd();
   render();
 }
 
-/** Once the deck is empty, skips a goal that can't be met, or ends the game if none can be. */
+/**
+ * Once the deck is empty, skips a goal that can't be met, or ends the game if none can be.
+ * Returns a message for the player, which is empty if nothing changed.
+ */
 function checkForEnd() {
+  const goal = currentGoal();
   over = false;
-  if (deck.length > 0 || findAnswer(slots, currentGoal())) return;
+  if (deck.length > 0 || findAnswer(slots, goal)) return '';
 
-  const missing = currentGoal();
   const goals = MODES[mode];
-  if (goals.some((goal) => findAnswer(slots, goal))) {
-    while (!findAnswer(slots, currentGoal())) turn++;
-    note += ` There are no ${missing}s left, so look for a ${currentGoal()}.`;
-  } else {
-    over = true;
-    note += ` Game over: no ${goals.join('s or ')}s left!`;
+  const possible = goals.findIndex((other) => findAnswer(slots, other));
+  if (possible >= 0) {
+    turn = possible;
+    return `There are no ${goal}s left, so look for a ${currentGoal()}.`;
   }
+  over = true;
+  return `Game over: no ${goals.join('s or ')}s left!`;
 }
 
 function toggleCard(index) {
@@ -114,10 +117,9 @@ function toggleCard(index) {
       found[goal]++;
       turn++;
       hint = null;
-      note = goal === 'set' ? 'Set!' : 'Hyperset!';
       explained = goal === 'hyperset' ? cards : null;
       replaceCards(chosen);
-      checkForEnd();
+      note = `${goal === 'set' ? 'Set!' : 'Hyperset!'} ${checkForEnd()}`.trim();
     } else {
       misses++;
       note = `Timeout: that's not a ${goal}!`;
@@ -153,13 +155,10 @@ function fillGaps(cards) {
 function dealMore() {
   const cards = deck.splice(0, CARDS_PER_DEAL);
   fillGaps(cards);
-  if (cards.length > 0) {
-    while (cards.length < ROWS) cards.push(null);
-    slots.push(...cards);
-  }
+  slots.push(...cards);
+  while (slots.length % ROWS !== 0) slots.push(null);
   if (!hint?.answer) hint = null;
-  note = '';
-  checkForEnd();
+  note = checkForEnd();
   render();
 }
 
@@ -207,7 +206,7 @@ function render() {
 
   setText(goalText, over ? 'Game over' : `Find a ${goal} (${GOALS[goal].size} cards)`);
   goalText.classList.toggle('hyperset', !over && goal === 'hyperset');
-  setText(message, note.trim());
+  setText(message, note);
   explanation.replaceChildren(...(explained ? [renderHyperset(explained)] : []));
 
   for (const [name, output] of Object.entries(counts)) {
@@ -220,8 +219,7 @@ function render() {
   modes.disabled = paused;
   hintButton.disabled = paused || over;
   dealButton.disabled = paused || deck.length === 0;
-  const dealSize = Math.min(CARDS_PER_DEAL, deck.length);
-  dealButton.textContent = dealSize === 0 ? 'No more cards!' : `${SMALL_NUMBERS[dealSize]} more!`;
+  dealButton.textContent = DEAL_LABELS[Math.min(CARDS_PER_DEAL, deck.length)];
 }
 
 /** Leaves unchanged text alone, so that screen readers don't announce it again. */
@@ -264,8 +262,7 @@ function describe({ number, color, texture, shape }) {
 
 /** Shows a hyperset as two pairs of cards pointing at the card that completes a set with each. */
 function renderHyperset(cards) {
-  const [pair, otherPair] = splitHyperset(cards);
-  const missing = completeSet(...pair);
+  const { pairs: [pair, otherPair], missing } = splitHyperset(cards);
 
   const drawStatic = (card) => {
     const element = document.createElement('div');
@@ -273,21 +270,18 @@ function renderHyperset(cards) {
     drawCard(element, card);
     return element;
   };
-  const arrow = (text) => {
-    const element = document.createElement('span');
-    element.ariaHidden = 'true';
-    element.textContent = text;
-    return element;
-  };
+  const arrow = (text) =>
+    Object.assign(document.createElement('span'), { ariaHidden: 'true', textContent: text });
 
   const missingCard = drawStatic(missing);
   missingCard.classList.add('missing');
   missingCard.ariaLabel = `both pairs need ${describe(missing)}`;
 
-  const row = document.createElement('div');
-  row.className = 'hyperset-pairs';
-  row.role = 'group';
-  row.ariaLabel = 'Hyperset: two pairs that need the same third card';
+  const row = Object.assign(document.createElement('div'), {
+    className: 'hyperset-pairs',
+    role: 'group',
+    ariaLabel: 'Hyperset: two pairs that need the same third card',
+  });
   row.append(
     ...pair.map(drawStatic), arrow('→'), missingCard, arrow('←'), ...otherPair.map(drawStatic)
   );

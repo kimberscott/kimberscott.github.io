@@ -22,7 +22,7 @@ main {
 
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
-button:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
+:is(button, input, summary):focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
 
 .bar {
   display: flex;
@@ -44,7 +44,6 @@ button:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
 }
 #modes label { white-space: nowrap; cursor: pointer; }
 #modes input { margin: 0 0.1rem 0 0; accent-color: black; }
-#modes input:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
 
 #goal {
   margin: 0.6rem 0 0;
@@ -83,7 +82,8 @@ button:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
 .card path { stroke-width: 2; stroke-linejoin: round; }
 
 @media (hover: hover) {
-  .card:hover { background: #c3c5c9; }
+  /* :where() keeps the specificity low enough for the selected and paused colors to win. */
+  .card:where(button):hover { background: #c3c5c9; }
 }
 .card[aria-pressed='true'] { background: #969db3; }
 .card.hinted { box-shadow: inset 0 0 0 5px #b85c00; }
@@ -115,12 +115,10 @@ button:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
   max-width: 22.4rem;
 }
 .hyperset-pairs .card { flex: 0 1 3.4rem; min-width: 0; }
-.hyperset-pairs .card:hover { background: white; }
 .hyperset-pairs .missing { border: 3px dashed black; }
 
 #explanation:not(:empty) { margin-bottom: 0.75rem; }
 
 details { margin-top: 0.75rem; font-size: 1rem; font-weight: normal; }
 summary { font-weight: bold; cursor: pointer; }
-summary:focus-visible { outline: 3px solid #0b3d91; outline-offset: 2px; }
 details p { margin: 0.5rem 0; }
