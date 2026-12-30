@@ -73,17 +73,16 @@ export function scaleToPeak(x, peak) {
 // The part of a held sound where it can be heard, from samples without rumble.
 export const heldPart = (clean, rate) => soundingPart(clean, rate, 0.2, 60);
 
-// Makes a loop from the steady middle of a held sound. The samples just after
-// the loop's end are blended into its beginning, so the last sample leads into
-// the first as it did in the recording. The exact length is chosen so the wave
-// lines up at the join.
-export function makeLoop(recording, rate, { loopMs, level }) {
-  const clean = removeRumble(recording);
-  const [from, to] = heldPart(clean, rate);
-  // Leave out the start and end, where the mouth is still moving.
-  const edge = Math.round((to - from) * 0.15);
-  const x = evenLevel(clean.subarray(from + edge, to - edge), rate, level);
+// While one sound fades in (up, from 0 to 1) as another fades out (1 - up),
+// scaling both by this keeps loudness constant, however alike (score) they are.
+function blendScale(up, score) {
+  const down = 1 - up;
+  return 1 / Math.sqrt(up * up + down * down + 2 * up * down * Math.max(0, score));
+}
 
+// Finds the best place in x to loop: where the stretch of length blend at start
+// is most like the one at start + length, so the wave lines up at the join.
+function findLoop(x, rate, loopMs) {
   const search = Math.round(Math.min(rate * 0.015, x.length / 10));
   const blend = Math.round(Math.min(rate * 0.06, x.length / 5, (loopMs / 1000) * rate * 0.4));
   const target = Math.min(
@@ -100,25 +99,159 @@ export function makeLoop(recording, rate, { loopMs, level }) {
       if (score > best.score) best = { score, start, length };
     }
   }
+  return { ...best, blend };
+}
 
-  const { score, start, length } = best;
+const limitPeak = (x) => (peakOf(x) > MAX_PEAK ? scaleToPeak(x, MAX_PEAK) : x);
+
+// The start and end of a held sound, where the mouth is still moving.
+const edgeOf = (from, to) => Math.round((to - from) * 0.15);
+
+function loopBetween(clean, from, to, rate, { loopMs, level }) {
+  const edge = edgeOf(from, to);
+  const x = evenLevel(clean.subarray(from + edge, to - edge), rate, level);
+  const { score, start, length, blend } = findLoop(x, rate, loopMs);
   const loop = x.slice(start, start + length);
   for (let i = 0; i < blend; i++) {
     const up = i / blend;
-    const down = 1 - up;
-    // Keeps loudness constant through the blend, however alike the two sides are.
-    const scale = 1 / Math.sqrt(up * up + down * down + 2 * up * down * Math.max(0, score));
-    loop[i] = (x[start + i] * up + x[start + length + i] * down) * scale;
+    loop[i] = (x[start + i] * up + x[start + length + i] * (1 - up)) * blendScale(up, score);
   }
-  return peakOf(loop) > MAX_PEAK ? scaleToPeak(loop, MAX_PEAK) : loop;
+  return loop;
 }
 
-// The middle of a held sound, long enough to make any loop from.
-export function steadyPart(recording, rate, seconds) {
-  const [from, to] = heldPart(removeRumble(recording), rate);
+// Makes a loop from the steady middle of a held sound. The samples just after
+// the loop's end are blended into its beginning, so the last sample leads into
+// the first as it did in the recording.
+export function makeLoop(recording, rate, options) {
+  const clean = removeRumble(recording);
+  const [from, to] = heldPart(clean, rate);
+  return limitPeak(loopBetween(clean, from, to, rate, options));
+}
+
+const EDGE_THRESHOLD = 0.08; // Low enough to keep a soft start or a fading end.
+const fullPart = (clean, rate) => soundingPart(clean, rate, EDGE_THRESHOLD, 60);
+
+function fadeEdges(x, fadeIn, fadeOut) {
+  for (let i = 0; i < fadeIn && i < x.length; i++) x[i] *= i / fadeIn;
+  for (let i = 0; i < fadeOut && i < x.length; i++) x[x.length - 1 - i] *= i / fadeOut;
+  return x;
+}
+
+// For a sound that starts one way and settles (w). Returns the recording from
+// its start, to be played once and then looped from loopStart to the end. The
+// loop's end is blended into the samples just before loopStart, so the
+// recording runs on untouched from its start into the loop.
+export function makeStartingLoop(recording, rate, { loopMs, level }) {
+  const clean = removeRumble(recording);
+  const [from, to] = fullPart(clean, rate);
+  const edge = edgeOf(from, to);
+  const settled = clean.subarray(from + edge, to - edge);
+  const even = evenLevel(settled, rate, level);
+  const { score, start, length, blend } = findLoop(even, rate, loopMs);
+
+  // The start keeps its own rise in loudness, so it all gets the gain that the
+  // settled part begins with.
+  const begin = Math.max(0, from - Math.round(rate * 0.005));
+  const lead = from + edge - begin;
+  const gain = level / Math.sqrt(rms(settled, 0, Math.round(rate * 0.06)) ** 2 + 1e-9);
+  const samples = new Float32Array(lead + start + length + blend);
+  samples.set(clean.subarray(begin, begin + lead).map((v) => v * gain));
+  samples.set(even.subarray(0, start + length + blend), lead);
+  for (let i = 0; i < blend; i++) {
+    const up = i / blend;
+    samples[lead + start + length + i] =
+      (even[start + i] * up + even[start + length + i] * (1 - up)) * blendScale(up, score);
+  }
+  fadeEdges(samples, Math.round(rate * 0.005), 0);
+  return { samples: limitPeak(samples), loopStart: lead + start + blend };
+}
+
+// Describes the mouth's shape at one moment, whatever the pitch or loudness: how
+// alike the sound is to itself up to 1.5 ms later.
+function mouthShape(x, rate, at) {
+  const length = Math.round(rate * 0.03);
+  return Array.from({ length: 15 }, (_, i) =>
+    similarity(x, at, at + Math.round((rate * (i + 1)) / 10000), length),
+  );
+}
+
+const SLOWEST_GLIDE = 0.16; // Any longer and the next sound would have to wait.
+// Seconds a glide goes on after the mouth has arrived.
+export const GLIDE_TAIL = 0.12;
+const MATCH_SEARCH = 0.012; // More than one cycle of a voice.
+const MATCH_BLEND = 0.03;
+
+// Finds where a held sound leaves its settled shape, and where it arrives.
+function findGlide(clean, rate, from, to) {
+  const hop = Math.round(rate * 0.01);
+  const shapes = [];
+  for (let at = from; at + rate * 0.032 < to; at += hop) shapes.push(mouthShape(clean, rate, at));
+  const middle = shapes.slice(Math.floor(shapes.length * 0.3), Math.ceil(shapes.length * 0.6));
+  const usual = middle[0].map((_, i) => middle.reduce((sum, s) => sum + s[i], 0) / middle.length);
+  const change = shapes.map((s) => Math.hypot(...s.map((v, i) => v - usual[i])));
+  const half = Math.floor(shapes.length / 2);
+  const most = Math.max(...change.slice(half));
+  const arrive = change.findIndex((v, i) => i >= half && v >= most * 0.8);
+  let leave = arrive;
+  while (leave > half && change[leave] > most * 0.2) leave--;
+  return [from + leave * hop, from + arrive * hop];
+}
+
+// For a sound that settles and then glides at the end (ay). Returns a loop of
+// the settled part, and the glide to play on leaving it. The glide begins with
+// a little of the settled part, for joinGlide to choose from.
+export function makeGlidingLoop(recording, rate, { loopMs, level }) {
+  const clean = removeRumble(recording);
+  const [from, to] = fullPart(clean, rate);
+  const [leave, arrive] = findGlide(clean, rate, from, to);
+  const loop = loopBetween(clean, from, leave, rate, { loopMs, level });
+
+  // A slow glide is joined partway, so the end of it is always heard.
+  const begin = Math.max(leave, arrive - Math.round(SLOWEST_GLIDE * rate));
+  const room = Math.round((MATCH_SEARCH + MATCH_BLEND) * rate);
+  const end = Math.min(to, arrive + Math.round(GLIDE_TAIL * rate));
+  const part = clean.slice(begin - room, end);
+  const gain = level / Math.max(rms(part, 0, room), 1e-6);
+  const glide = fadeEdges(part.map((v) => v * gain), 0, Math.round(rate * 0.06));
+
+  // One scale for both, so they still match.
+  const scale = Math.min(1, MAX_PEAK / Math.max(peakOf(loop), peakOf(glide)));
+  return { loop: loop.map((v) => v * scale), glide: glide.map((v) => v * scale) };
+}
+
+// How to go from a loop to its glide without a jump, when the loop has reached
+// sample phase. The glide starts at the offset where its wave lines up with the
+// loop's, and the two gain curves are applied over the given seconds.
+export function joinGlide(loop, glide, phase, rate) {
+  const blend = Math.round(MATCH_BLEND * rate);
+  const search = Math.round(MATCH_SEARCH * rate);
+  // The next stretch of the loop, then the glide, to compare within one array.
+  const x = new Float32Array(blend * 2 + search);
+  for (let i = 0; i < blend; i++) x[i] = loop[(phase + i) % loop.length];
+  x.set(glide.subarray(0, blend + search), blend);
+  let best = { score: -Infinity };
+  for (let offset = 0; offset < search; offset++) {
+    const score = similarity(x, 0, blend + offset, blend);
+    if (score > best.score) best = { score, offset };
+  }
+  const steps = Array.from({ length: 33 }, (_, i) => i / 32);
+  return {
+    offset: best.offset,
+    seconds: blend / rate,
+    down: Float32Array.from(steps, (up) => (1 - up) * blendScale(up, best.score)),
+    up: Float32Array.from(steps, (up) => up * blendScale(up, best.score)),
+  };
+}
+
+// The part of a held sound worth keeping: long enough to make any loop from,
+// with the start or end of the sound if it is one that moves there.
+export function partToKeep(recording, rate, seconds, { start, end } = {}) {
+  const clean = removeRumble(recording);
+  const [from, to] = start || end ? fullPart(clean, rate) : heldPart(clean, rate);
   const length = Math.min(to - from, Math.round(seconds * rate));
-  const start = from + Math.floor((to - from - length) / 2);
-  return recording.slice(start, start + length);
+  const spare = to - from - length;
+  const first = from + (start ? 0 : end ? spare : Math.floor(spare / 2));
+  return recording.slice(first, first + length);
 }
 
 function trim(recording, rate, { threshold, gapMs, maxMs, peak }) {
