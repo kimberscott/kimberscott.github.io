@@ -22,15 +22,22 @@ export function shuffle(items) {
   return result;
 }
 
-/** Three cards are a set if each attribute is all the same or all different. */
-export function isSet(cards) {
-  return Object.keys(ATTRIBUTES).every(
-    (name) => new Set(cards.map((card) => card[name])).size !== 2
-  );
+/** For each attribute, how many of the cards have each value. */
+export function compareCards(cards) {
+  return Object.keys(ATTRIBUTES).map((name) => {
+    const values = new Map();
+    for (const card of cards) values.set(card[name], (values.get(card[name]) ?? 0) + 1);
+    return { name, values };
+  });
 }
 
-/** The one card that makes a set with two different cards. */
-export function completeSet(a, b) {
+/** Three cards are a trio if each attribute is all the same or all different. */
+export function isTrio(cards) {
+  return compareCards(cards).every(({ values }) => values.size !== 2);
+}
+
+/** The one card that makes a trio with two different cards. */
+export function completeTrio(a, b) {
   return Object.fromEntries(
     Object.entries(ATTRIBUTES).map(([name, values]) => [
       name,
@@ -42,30 +49,33 @@ export function completeSet(a, b) {
 }
 
 /**
- * Splits four different cards into two pairs that would each make a set with the same missing
- * card. Returns the pairs and the missing card, or null if the cards are not a hyperset. At most
- * one split works, and the missing card is never one of the four.
+ * Splits four different cards into two pairs, and finds the missing card that would make a trio
+ * with each pair. The cards are a bridge if both pairs need the same card, so this picks the split
+ * where the missing cards are most alike, and lists the attributes where they still differ. At most
+ * one split works, and the missing card is then never one of the four.
  */
-export function splitHyperset([a, b, c, d]) {
+export function pairUp([a, b, c, d]) {
   const splits = [
     [[a, b], [c, d]],
     [[a, c], [b, d]],
     [[a, d], [b, c]],
-  ];
-  for (const pairs of splits) {
-    const missing = completeSet(...pairs[0]);
-    if (isSet([...pairs[1], missing])) return { pairs, missing };
-  }
-  return null;
+  ].map((pairs) => {
+    const missing = pairs.map((pair) => completeTrio(...pair));
+    const mismatches = Object.keys(ATTRIBUTES).filter((name) => missing[0][name] !== missing[1][name]);
+    return { pairs, missing, mismatches };
+  });
+  return splits.reduce((best, split) =>
+    split.mismatches.length < best.mismatches.length ? split : best
+  );
 }
 
-export function isHyperset(cards) {
-  return splitHyperset(cards) !== null;
+export function isBridge(cards) {
+  return pairUp(cards).mismatches.length === 0;
 }
 
 export const GOALS = {
-  set: { size: 3, isAnswer: isSet },
-  hyperset: { size: 4, isAnswer: isHyperset },
+  trio: { size: 3, isAnswer: isTrio },
+  bridge: { size: 4, isAnswer: isBridge },
 };
 
 /**

@@ -1,4 +1,7 @@
-import { GOALS, createDeck, findAnswer, shuffle, splitHyperset } from './rules.js';
+import { SHAKE_MS, buttonFor, clearBoard, layOut, shake } from './board.js';
+import { countOf, createElement, describe, explainAnswer } from './cards.js';
+import { GOALS, createDeck, findAnswer, shuffle } from './rules.js';
+import { Stopwatch } from './stopwatch.js';
 
 const ROWS = 3;
 const STARTING_CARDS = 12;
@@ -7,22 +10,18 @@ const TIMEOUT_MS = 2500;
 
 // The goals in each mode, in the order they take turns.
 const MODES = {
-  set: ['set'],
-  hyperset: ['hyperset'],
-  alternating: ['set', 'hyperset'],
+  trio: ['trio'],
+  bridge: ['bridge'],
+  alternating: ['trio', 'bridge'],
 };
 
 // By the number of cards that would be dealt.
 const DEAL_LABELS = ['No more cards!', 'One more!', 'Two more!', 'Three more!'];
 
-const SHAPE_PATHS = {
-  oval: 'M13 0H41A13 13 0 0 1 41 26H13A13 13 0 0 1 13 0Z',
-  diamond: 'M0 13L27 0L54 13L27 26Z',
-  squiggle:
-    'M8 6.5C18 -6.5 36 19.5 46 6.5C54 2.2 54 10.8 46 19.5C36 32.5 18 6.5 8 19.5C0 23.8 0 15.2 8 6.5Z',
-};
+const PAUSE_ICON = 'M8 5v14M16 5v14';
+const RESUME_ICON = 'M8 5v14l11-7z';
 
-const EXAMPLE_HYPERSET = [
+const EXAMPLE_BRIDGE = [
   { number: 1, color: 'red', texture: 'solid', shape: 'oval' },
   { number: 2, color: 'red', texture: 'solid', shape: 'oval' },
   { number: 3, color: 'red', texture: 'striped', shape: 'oval' },
@@ -36,19 +35,24 @@ const progress = document.querySelector('#progress');
 const pips = document.querySelector('#pips');
 const picked = document.querySelector('#picked');
 const counts = {
-  set: document.querySelector('#set_count'),
-  hyperset: document.querySelector('#hyperset_count'),
+  trio: document.querySelector('#trio_count'),
+  bridge: document.querySelector('#bridge_count'),
 };
 const hintCount = document.querySelector('#hint_count');
 const missCount = document.querySelector('#miss_count');
 const hintButton = document.querySelector('#hint');
 const dealButton = document.querySelector('#deal_more');
 const message = document.querySelector('#message');
-const explanation = document.querySelector('#explanation');
-const explainedPairs = document.querySelector('#pairs');
+const lastAnswer = document.querySelector('#last_answer');
+const lastAnswerTitle = document.querySelector('#last_answer_title');
+const lastAnswerContent = document.querySelector('#last_answer_content');
+const timerToggle = document.querySelector('#timer_toggle');
+const clock = document.querySelector('#clock');
+const time = document.querySelector('#time');
+const pauseButton = document.querySelector('#pause');
 const rules = document.querySelector('#rules');
 
-let mode = 'set';
+let mode = 'trio';
 // Which of the mode's goals is current.
 let turn;
 let deck;
@@ -63,9 +67,14 @@ let hints;
 let misses;
 let over;
 let note;
-// Four cards to explain, or null.
+// The answer to explain, as { title, goal, cards }, or null.
 let explained;
+// Set after a wrong answer, while the player has to wait.
 let timeout;
+// Whether the timeout has got as far as hiding the cards.
+let hidden;
+let paused;
+const stopwatch = new Stopwatch();
 
 const goalAt = (turnNumber) => MODES[mode][turnNumber % MODES[mode].length];
 const currentGoal = () => goalAt(turn);
@@ -73,9 +82,13 @@ const currentGoal = () => goalAt(turn);
 function startGame() {
   clearTimeout(timeout);
   timeout = undefined;
+  hidden = false;
+  paused = false;
+  stopwatch.reset();
+  clearBoard();
   deck = shuffle(createDeck());
   slots = deck.splice(0, STARTING_CARDS);
-  found = { set: 0, hyperset: 0 };
+  found = { trio: 0, bridge: 0 };
   hints = 0;
   misses = 0;
   startMode();
@@ -112,30 +125,40 @@ function checkForEnd() {
 
 function toggleCard(index) {
   if (!selected.delete(index)) selected.add(index);
+  if (selected.size === GOALS[currentGoal()].size) checkAnswer();
+  render();
+}
 
+function checkAnswer() {
   const goal = currentGoal();
-  const { size, isAnswer } = GOALS[goal];
-  if (selected.size === size) {
-    const chosen = [...selected];
-    const cards = chosen.map((i) => slots[i]);
+  const chosen = [...selected];
+  const cards = chosen.map((i) => slots[i]);
+  explained = { title: 'Last answer', goal, cards };
+
+  if (GOALS[goal].isAnswer(cards)) {
+    found[goal]++;
+    turn++;
     selected.clear();
-    if (isAnswer(cards)) {
-      found[goal]++;
-      turn++;
-      hint = null;
-      explained = goal === 'hyperset' ? cards : null;
-      replaceCards(chosen);
-      note = `${goal === 'set' ? 'Set!' : 'Hyperset!'} ${checkForEnd()}`.trim();
-    } else {
-      misses++;
-      note = `Timeout: that's not a ${goal}!`;
-      timeout = setTimeout(() => {
-        timeout = undefined;
-        note = '';
-        render();
-      }, TIMEOUT_MS);
-    }
+    hint = null;
+    replaceCards(chosen);
+    note = `${goal === 'trio' ? 'Trio!' : 'Bridge!'} ${checkForEnd()}`.trim();
+  } else {
+    misses++;
+    note = `Timeout: that's not a ${goal}!`;
+    shake(cards);
+    timeout = setTimeout(hideCards, SHAKE_MS);
   }
+}
+
+function hideCards() {
+  selected.clear();
+  hidden = true;
+  timeout = setTimeout(() => {
+    timeout = undefined;
+    hidden = false;
+    note = '';
+    render();
+  }, TIMEOUT_MS);
   render();
 }
 
@@ -191,32 +214,36 @@ function giveHint() {
       note = `Hint: ${revealed.size} of the ${answer.length} cards in a ${goal}.`;
     } else {
       note = `Hint: here's a whole ${goal}.`;
-      if (goal === 'hyperset') explained = answer.map((i) => slots[i]);
+      explained = { title: 'Hint', goal, cards: answer.map((i) => slots[i]) };
     }
   }
   render();
 }
 
 function render() {
-  const focusedIndex = [...board.children].indexOf(document.activeElement);
-  const paused = timeout !== undefined;
+  const blocked = timeout !== undefined || paused;
   const goal = currentGoal();
 
-  board.style.setProperty('--columns', slots.length / ROWS);
-  board.classList.toggle('paused', paused);
-  board.replaceChildren(...slots.map(renderSlot));
-  if (focusedIndex >= 0) {
-    const sameSlot = board.children[focusedIndex];
-    (sameSlot?.matches('button') ? sameSlot : board.querySelector('button'))?.focus();
-  }
+  layOut(slots, ROWS, (card) => {
+    if (timeout === undefined && !paused && !over) toggleCard(slots.indexOf(card));
+  });
+  slots.forEach((card, i) => {
+    if (card) renderState(card, selected.has(i), Boolean(hint?.revealed.has(i)));
+  });
+  board.classList.toggle('blank', hidden || paused);
+  board.inert = paused;
 
   setText(goalText, over ? 'Game over' : `Find a ${goal}`);
   renderProgress(GOALS[goal].size);
   const nextGoal = goalAt(turn + 1);
-  setText(message, note || (nextGoal === goal ? '' : `Then a ${nextGoal}`));
+  setText(message, paused ? 'Paused' : note || (nextGoal === goal ? '' : `Then a ${nextGoal}`));
   message.classList.toggle('quiet', !note);
-  explanation.hidden = !explained;
-  explainedPairs.replaceChildren(...(explained ? [renderHyperset(explained)] : []));
+
+  lastAnswer.hidden = !explained;
+  if (explained) {
+    setText(lastAnswerTitle, explained.title);
+    lastAnswerContent.replaceChildren(...explainAnswer(explained.goal, explained.cards));
+  }
 
   for (const [name, output] of Object.entries(counts)) {
     setText(output, countOf(found[name], name));
@@ -225,10 +252,27 @@ function render() {
   setText(hintCount, countOf(hints, 'hint'));
   setText(missCount, countOf(misses, 'miss', 'misses'));
 
-  modes.disabled = paused;
-  hintButton.disabled = paused || over;
-  dealButton.disabled = paused || deck.length === 0;
+  modes.disabled = blocked;
+  hintButton.disabled = blocked || over;
+  dealButton.disabled = blocked || deck.length === 0;
   dealButton.textContent = DEAL_LABELS[Math.min(CARDS_PER_DEAL, deck.length)];
+
+  const timed = timerToggle.checked;
+  stopwatch.running = timed && !paused && !over;
+  clock.hidden = !timed;
+  pauseButton.disabled = timeout !== undefined || over;
+  pauseButton.ariaLabel = paused ? 'Resume' : 'Pause';
+  pauseButton.querySelector('path').setAttribute('d', paused ? RESUME_ICON : PAUSE_ICON);
+  renderTime();
+}
+
+const renderTime = () => setText(time, String(stopwatch));
+
+function renderState(card, isSelected, isHinted) {
+  const button = buttonFor(card);
+  button.ariaPressed = isSelected;
+  button.classList.toggle('hinted', isHinted);
+  button.ariaLabel = `${describe(card)}${isHinted ? ' (hint)' : ''}`;
 }
 
 function renderProgress(size) {
@@ -241,68 +285,9 @@ function renderProgress(size) {
   );
 }
 
-const createElement = (tag, properties) => Object.assign(document.createElement(tag), properties);
-
-const countOf = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-
 /** Leaves unchanged text alone, so that screen readers don't announce it again. */
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
-}
-
-function renderSlot(card, index) {
-  if (!card) return createElement('div', { className: 'empty' });
-
-  const button = document.createElement('button');
-  drawCard(button, card);
-  button.ariaPressed = selected.has(index);
-  if (hint?.revealed.has(index)) {
-    button.classList.add('hinted');
-    button.ariaLabel += ' (hint)';
-  }
-  button.addEventListener('click', () => {
-    if (timeout === undefined && !over) toggleCard(index);
-  });
-  return button;
-}
-
-function drawCard(element, card) {
-  const { number, color, texture, shape } = card;
-  element.className = `card ${color} ${texture}`;
-  element.ariaLabel = describe(card);
-  element.innerHTML = `
-    <svg viewBox="-1 -1 56 28" aria-hidden="true"><path d="${SHAPE_PATHS[shape]}" /></svg>
-  `.repeat(number);
-}
-
-function describe({ number, color, texture, shape }) {
-  return countOf(number, `${texture} ${color} ${shape}`);
-}
-
-/** Shows a hyperset as two pairs of cards pointing at the card that completes a set with each. */
-function renderHyperset(cards) {
-  const { pairs: [pair, otherPair], missing } = splitHyperset(cards);
-
-  const drawStatic = (card) => {
-    const element = createElement('div', { role: 'img' });
-    drawCard(element, card);
-    return element;
-  };
-  const arrow = (text) => createElement('span', { ariaHidden: 'true', textContent: text });
-
-  const missingCard = drawStatic(missing);
-  missingCard.classList.add('missing');
-  missingCard.ariaLabel = `both pairs need ${describe(missing)}`;
-
-  const row = createElement('div', {
-    className: 'hyperset-pairs',
-    role: 'group',
-    ariaLabel: 'Hyperset: two pairs that need the same third card',
-  });
-  row.append(
-    ...pair.map(drawStatic), arrow('→'), missingCard, arrow('←'), ...otherPair.map(drawStatic)
-  );
-  return row;
 }
 
 document.querySelector('#how_to_play').addEventListener('click', () => rules.showModal());
@@ -313,5 +298,14 @@ modes.addEventListener('change', (event) => {
   mode = event.target.value;
   startMode();
 });
-document.querySelector('#example').append(renderHyperset(EXAMPLE_HYPERSET));
+timerToggle.addEventListener('change', () => {
+  paused = false;
+  render();
+});
+pauseButton.addEventListener('click', () => {
+  paused = !paused;
+  render();
+});
+setInterval(renderTime, 250);
+document.querySelector('#example').append(...explainAnswer('bridge', EXAMPLE_BRIDGE));
 startGame();
