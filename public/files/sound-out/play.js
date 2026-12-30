@@ -107,7 +107,7 @@ function moveTo(x) {
     engine.visit(stops[position]?.sound ?? null);
   }
   showPosition();
-  if (forward && stops[position].caret) {
+  if (settings.push && forward && stops[position].caret) {
     stops[position].mark.classList.add('pushed');
     ball.push(stops[position + 1].x);
   }
@@ -171,6 +171,7 @@ $('whole').addEventListener('click', () => {
 });
 
 function showSettings() {
+  $('push').checked = settings.push;
   $('loop').value = settings.loopMs;
   $('fade').value = settings.fadeMs;
   $('loop-value').textContent = `${settings.loopMs} ms`;
@@ -193,6 +194,7 @@ $('loop').addEventListener('input', () => {
 });
 $('loop').addEventListener('change', () => changeSettings({ loopMs: Number($('loop').value) }));
 $('fade').addEventListener('input', () => changeSettings({ fadeMs: Number($('fade').value) }));
+$('push').addEventListener('change', () => changeSettings({ push: $('push').checked }));
 $('reset').addEventListener('click', () => changeSettings({ ...DEFAULTS }));
 
 const behindCover = document.querySelectorAll('nav, main, footer');

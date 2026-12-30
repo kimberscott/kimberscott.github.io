@@ -2,7 +2,7 @@
 import { makeLoop, makeQuick, makeWord } from './dsp.js';
 import { SOUNDS, WORDS } from './sounds.js';
 
-export const DEFAULTS = { loopMs: 1000, fadeMs: 200 };
+export const DEFAULTS = { loopMs: 1000, fadeMs: 200, push: true };
 const SETTINGS_KEY = 'sound-out-settings';
 // Without a limit, a poor connection would leave the page loading forever.
 const LOAD_LIMIT_MS = 30_000;
