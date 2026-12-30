@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Game of SET</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="set.css">
   <script type="module" src="game.js"></script>
 </head>
@@ -16,16 +17,35 @@
     </defs>
   </svg>
   <main>
+    <fieldset id="modes" aria-label="Look for">
+      <label><input type="radio" name="mode" value="set" autocomplete="off" checked> Sets</label>
+      <label><input type="radio" name="mode" value="hyperset" autocomplete="off"> Hypersets</label>
+      <label><input type="radio" name="mode" value="alternating" autocomplete="off"> Alternating</label>
+    </fieldset>
     <div class="bar">
       <button id="restart">Restart</button>
-      <button id="three_more">Three more!</button>
+      <button id="hint">Hint</button>
+      <button id="deal_more">Three more!</button>
     </div>
+    <p id="goal" aria-live="polite"></p>
     <div id="board" role="group" aria-label="Cards"></div>
+    <p id="message" role="status"></p>
+    <div id="explanation"></div>
     <div class="bar">
       <div>Sets <output id="set_count">0</output></div>
+      <div>Hypersets <output id="hyperset_count">0</output></div>
+      <div>Hints <output id="hint_count">0</output></div>
       <div>Misses <output id="miss_count">0</output></div>
     </div>
-    <p id="message" role="status"></p>
+    <details>
+      <summary>What are sets and hypersets?</summary>
+      <p>In a <strong>set</strong> of three cards, each feature (number, color, shading and shape)
+        is either the same on all three cards or different on all three.</p>
+      <p>Any two cards have exactly one third card that completes a set. A
+        <strong>hyperset</strong> is four cards that split into two pairs, where both pairs need the
+        <em>same</em> third card. That card doesn't have to be on the board. For example:</p>
+      <div id="example"></div>
+    </details>
   </main>
 </body>
 </html>
