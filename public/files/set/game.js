@@ -291,7 +291,9 @@ modes.addEventListener('change', (event) => {
 deckMenu.addEventListener('change', () => {
   if (deckMenu.value === 'own') return;
   const deck = DECKS.find(({ id }) => id === deckMenu.value);
+  const wasInTutorial = inTutorial;
   useDeck(deck, cleanChoices(deck, {}));
+  if (wasInTutorial) showTutorial();
 });
 sizeMenu.addEventListener('change', startGame);
 barsToggle.addEventListener('change', redraw);

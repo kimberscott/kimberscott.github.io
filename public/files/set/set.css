@@ -348,7 +348,6 @@ summary:hover { color: var(--accent); }
 #tutorial_table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 #tutorial_table :is(th, td) { padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; }
 #tutorial_table th { color: var(--muted); font-weight: normal; }
-#tutorial_table tbody th { text-transform: capitalize; }
 #tutorial_table td:last-child { font-weight: 600; }
 #tutorial_feedback { min-height: 1.4em; margin: 0.4rem 0; }
 #tutorial_buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; min-height: 2.6rem; }
@@ -363,7 +362,7 @@ summary:hover { color: var(--accent); }
 table { width: 100%; border-collapse: collapse; }
 :is(th, td) { padding: 0.25rem 0.4rem 0.25rem 0; border-bottom: 1px solid var(--line); text-align: left; }
 #word_list_content table, .word-list table { margin-top: 0.4rem; }
-:is(#word_list_content, .word-list) :is(th, td) { overflow-wrap: anywhere; }
+:is(#word_list_content, .word-list) :is(th, td) { overflow-wrap: break-word; }
 :is(#word_list_content, .word-list) td span { font-weight: 600; }
 :is(#word_list_content, .word-list) small { display: block; color: var(--muted); }
 .swatch {
@@ -421,8 +420,8 @@ dialog form { margin-top: 1rem; text-align: right; }
       'board status' auto
       'board actions' auto
       'board score' auto
-      'board last_answer' auto
-      'board word_list' 1fr
+      'board last_answer' 1fr
+      'word_list .' auto
       / max-content var(--panel);
     column-gap: var(--panel-gap);
   }
@@ -451,6 +450,7 @@ dialog form { margin-top: 1rem; text-align: right; }
   #tutorial_intro { grid-template: 'title' 'prompt' 'dots' / 1fr; margin: 1.25rem 0; }
   #tutorial_title { font-size: 1.75rem; }
   #tutorial_prompt { min-height: 5.6em; }
+  #tutorial_dots { margin-top: 0.6rem; }
   #tutorial_stage { --board-height: inherit; }
   #tutorial_feedback { min-height: 2.8em; }
   #tutorial_panel { grid-row: actions / last_answer; margin: 0; }
