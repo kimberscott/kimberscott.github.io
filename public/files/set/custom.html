@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make your own deck · Trio game</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="set.css">
+  <script type="module" src="custom.js"></script>
+</head>
+<body>
+  <svg class="patterns" aria-hidden="true">
+    <defs>
+      <pattern id="red-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
+      <pattern id="green-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
+      <pattern id="purple-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
+    </defs>
+  </svg>
+  <main class="page">
+    <a href="setgame.html"><span aria-hidden="true">←</span> Trio game</a>
+    <h1>Make your own deck</h1>
+    <div class="maker">
+      <form id="form" autocomplete="off">
+        <label>Start from <select id="deck"></select></label>
+        <div id="attributes"></div>
+        <fieldset id="own_words" hidden>
+          <legend><label for="own">Your own words</label></legend>
+          <div class="row">
+            <p id="own_hint" class="quiet"></p>
+            <textarea id="own" rows="4" spellcheck="false"></textarea>
+          </div>
+          <p id="own_result" role="status"></p>
+        </fieldset>
+      </form>
+      <section aria-label="Your deck">
+        <h2 id="count" role="status"></h2>
+        <div id="notes"></div>
+        <div id="samples"></div>
+        <table id="odds">
+          <thead><tr><th scope="col">Looking for</th><th scope="col">Cards dealt</th><th scope="col">Usually there</th><th scope="col">Chance of none</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p><a id="play" class="button">Play this deck</a> <button id="reset" type="button">Start over</button></p>
+        <p class="quiet">The game's address holds all your choices, so you can bookmark or share it.</p>
+        <div id="word_list" class="word-list"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
