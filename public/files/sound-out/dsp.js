@@ -15,7 +15,7 @@ export function removeRumble(x) {
 
 // Finds the stretch of sound around the loudest moment, as [from, to) samples.
 // Dips shorter than gapMs count as part of the sound.
-export function soundingPart(x, rate, threshold, gapMs) {
+function soundingPart(x, rate, threshold, gapMs) {
   const size = Math.round(rate * 0.005);
   const levels = [];
   for (let i = 0; i + size <= x.length; i += size) levels.push(rms(x, i, i + size));
@@ -44,7 +44,8 @@ function evenLevel(x, rate, level) {
   });
 }
 
-function similarity(x, a, b, length) {
+// How alike two stretches of x are, from -1 to 1.
+export function similarity(x, a, b, length) {
   let ab = 0;
   let aa = 0;
   let bb = 0;
@@ -56,11 +57,21 @@ function similarity(x, a, b, length) {
   return ab / Math.sqrt(aa * bb + 1e-12);
 }
 
-function limitPeak(x, max = 0.9) {
+const MAX_PEAK = 0.9; // Loops louder than this could distort when they overlap.
+
+export function peakOf(x) {
   let peak = 0;
   for (const v of x) peak = Math.max(peak, Math.abs(v));
-  return peak > max ? x.map((v) => (v * max) / peak) : x;
+  return peak;
 }
+
+export function scaleToPeak(x, peak) {
+  const scale = peak / Math.max(peakOf(x), 1e-6);
+  return x.map((v) => v * scale);
+}
+
+// The part of a held sound where it can be heard, from samples without rumble.
+export const heldPart = (clean, rate) => soundingPart(clean, rate, 0.2, 60);
 
 // Makes a loop from the steady middle of a held sound. The samples just after
 // the loop's end are blended into its beginning, so the last sample leads into
@@ -68,7 +79,7 @@ function limitPeak(x, max = 0.9) {
 // lines up at the join.
 export function makeLoop(recording, rate, { loopMs, level }) {
   const clean = removeRumble(recording);
-  const [from, to] = soundingPart(clean, rate, 0.2, 60);
+  const [from, to] = heldPart(clean, rate);
   // Leave out the start and end, where the mouth is still moving.
   const edge = Math.round((to - from) * 0.15);
   const x = evenLevel(clean.subarray(from + edge, to - edge), rate, level);
@@ -99,12 +110,12 @@ export function makeLoop(recording, rate, { loopMs, level }) {
     const scale = 1 / Math.sqrt(up * up + down * down + 2 * up * down * Math.max(0, score));
     loop[i] = (x[start + i] * up + x[start + length + i] * down) * scale;
   }
-  return limitPeak(loop);
+  return peakOf(loop) > MAX_PEAK ? scaleToPeak(loop, MAX_PEAK) : loop;
 }
 
 // The middle of a held sound, long enough to make any loop from.
 export function steadyPart(recording, rate, seconds) {
-  const [from, to] = soundingPart(removeRumble(recording), rate, 0.2, 60);
+  const [from, to] = heldPart(removeRumble(recording), rate);
   const length = Math.min(to - from, Math.round(seconds * rate));
   const start = from + Math.floor((to - from - length) / 2);
   return recording.slice(start, start + length);
@@ -121,8 +132,7 @@ function trim(recording, rate, { threshold, gapMs, maxMs, peak }) {
   const fadeOut = Math.min(Math.round(rate * 0.03), Math.floor(clip.length / 2));
   for (let i = 0; i < fadeIn && i < clip.length; i++) clip[i] *= i / fadeIn;
   for (let i = 0; i < fadeOut; i++) clip[clip.length - 1 - i] *= i / fadeOut;
-  const max = clip.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6);
-  return clip.map((v) => (v * peak) / max);
+  return scaleToPeak(clip, peak);
 }
 
 export const makeQuick = (recording, rate) =>

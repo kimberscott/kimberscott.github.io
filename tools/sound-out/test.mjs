@@ -7,7 +7,7 @@ import { SOUNDS, WORDS } from '../../public/files/sound-out/sounds.js';
 import { holdVowel } from './hold-vowel.mjs';
 import { PLACEHOLDERS } from './placeholders.js';
 
-const HELD = Object.keys(SOUNDS).filter((id) => !SOUNDS[id].quick);
+const HELD = Object.keys(PLACEHOLDERS).filter((id) => !SOUNDS[id].quick);
 const at = (x, i) => x[(i + x.length) % x.length];
 const step = (x, i) => Math.abs(at(x, i) - at(x, i - 1));
 const bend = (x, i) => Math.abs(at(x, i + 1) - 2 * at(x, i) + at(x, i - 1));

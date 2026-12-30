@@ -10,26 +10,16 @@
 //
 // Add --as-is at the end when the stretch is already long and steady (about a
 // second). It is then copied unchanged, which sounds more natural.
-import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { scaleToPeak, similarity } from '../../public/files/sound-out/dsp.js';
 import { MAX_TAKES, TAKES } from './prompts.js';
+import { labelTake, readTake, saveTake } from './recordings.mjs';
 import { decodeWav, encodeWav } from './wav.js';
 
 const SECONDS = 4;
+const PEAK = 0.4;
 const PITCH = 185; // Close to the recorded m, so words sound like one voice.
 
-export function cyclesIn(x, rate, from, to) {
-  const alike = (a, b, length) => {
-    let ab = 0;
-    let aa = 0;
-    let bb = 0;
-    for (let i = 0; i < length; i++) {
-      ab += x[a + i] * x[b + i];
-      aa += x[a + i] ** 2;
-      bb += x[b + i] ** 2;
-    }
-    return ab / Math.sqrt(aa * bb + 1e-12);
-  };
+function cyclesIn(x, rate, from, to) {
   const shortest = Math.round(rate / 280);
   const longest = Math.round(rate / 130);
   let mark = from;
@@ -39,10 +29,10 @@ export function cyclesIn(x, rate, from, to) {
     let period = shortest;
     let best = -1;
     for (let p = shortest; p <= longest; p++) {
-      const score = alike(mark - (p >> 1), mark + (p >> 1), p);
+      const score = similarity(x, mark - (p >> 1), mark + (p >> 1), p);
       if (score > best) [best, period] = [score, p];
     }
-    cycles.push({ mark, period, score: best });
+    cycles.push({ mark, period });
     mark += period;
   }
   return cycles;
@@ -77,15 +67,14 @@ export function holdVowel(x, rate, from, to) {
     drift = drift * 0.95 + (random() - 0.5) * 0.006;
     at += (rate / PITCH) * (1 + drift);
   }
-  const peak = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  return out.map((v) => (v * 0.4) / peak);
+  return scaleToPeak(out, PEAK);
 }
 
-export function copyStretch(x, rate, from, to) {
+function copyStretch(x, rate, from, to) {
   const ramp = rate * 0.02;
-  const part = x.slice(from, to);
-  const peak = part.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  return part.map((v, i) => ((v * 0.4) / peak) * Math.min(1, i / ramp, (part.length - i) / ramp));
+  return scaleToPeak(x.slice(from, to), PEAK).map(
+    (v, i, part) => v * Math.min(1, i / ramp, (part.length - i) / ramp),
+  );
 }
 
 if (import.meta.main) {
@@ -93,15 +82,11 @@ if (import.meta.main) {
   if (!(Number(take) > TAKES && Number(take) <= MAX_TAKES)) {
     throw new Error(`The take must be ${TAKES + 1} to ${MAX_TAKES}, so no recording is replaced`);
   }
-  const folder = join(import.meta.dirname, 'recordings');
-  const { samples: x, rate } = decodeWav(await readFile(join(folder, `${source}.wav`)));
+  const { samples: x, rate } = decodeWav(await readTake(source));
   const ms = (value) => Math.round((Number(value) / 1000) * rate);
   const make = mode === '--as-is' ? copyStretch : holdVowel;
   const samples = make(x, rate, ms(startMs), ms(endMs));
-  await writeFile(join(folder, `${sound}-${take}.wav`), Buffer.from(encodeWav(samples, rate)));
-  const labelFile = join(folder, 'labels.json');
-  const labels = await readFile(labelFile, 'utf8').then(JSON.parse, () => ({}));
-  labels[`${sound}-${take}`] = label;
-  await writeFile(labelFile, JSON.stringify(labels, null, 2));
+  await saveTake(sound, take, Buffer.from(encodeWav(samples, rate)));
+  await labelTake(sound, take, label);
   console.log(`Added ${sound}-${take}`);
 }

@@ -13,6 +13,7 @@ export class Ball {
     this.x = 0;
     this.held = false;
     this.pointer = null;
+    this.frame = null; // The next step of a push, while one is under way.
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
 
     element.addEventListener('pointerdown', (event) => {
@@ -45,8 +46,7 @@ export class Ball {
     if (!this.held) return;
     this.held = false;
     this.pointer = null;
-    cancelAnimationFrame(this.frame);
-    this.pushing = false;
+    this.#stopPush();
     this.element.classList.replace('held', 'home');
     this.#draw(0);
     this.onLetGo();
@@ -54,17 +54,16 @@ export class Ball {
 
   // Sends the ball on to x by itself, ahead of the finger.
   push(x) {
-    cancelAnimationFrame(this.frame);
+    this.#stopPush();
     const from = this.x;
     const began = performance.now();
     const length = this.calm.matches ? 0 : PUSH_MS;
-    this.pushing = true;
     const step = (now) => {
       const share = length ? Math.min(1, Math.max(0, now - began) / length) : 1;
       const pushed = from + (x - from) * (0.5 - 0.5 * Math.cos(Math.PI * share));
-      this.pushing = share < 1;
       this.lead = Math.max(0, pushed - this.base);
-      if (this.pushing) this.frame = requestAnimationFrame(step);
+      // Set before moving, which can start the next push.
+      this.frame = share < 1 ? requestAnimationFrame(step) : null;
       this.#move();
     };
     this.frame = requestAnimationFrame(step);
@@ -72,18 +71,22 @@ export class Ball {
 
   // For the keyboard.
   moveTo(x) {
-    cancelAnimationFrame(this.frame);
-    this.pushing = false;
+    this.#stopPush();
     this.lead = 0;
     this.base = x;
     this.#move();
+  }
+
+  #stopPush() {
+    cancelAnimationFrame(this.frame);
+    this.frame = null;
   }
 
   #follow(clientX) {
     const change = clientX - this.finger;
     this.finger = clientX;
     this.base += change;
-    if (this.pushing) return;
+    if (this.frame !== null) return; // The push moves the ball.
     this.lead = Math.max(0, this.lead - Math.abs(change) * CATCH_UP);
     this.#move();
   }

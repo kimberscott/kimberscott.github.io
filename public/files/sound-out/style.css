@@ -2,7 +2,6 @@
   color-scheme: light dark;
   --back: light-dark(#fffdf7, #191a1d);
   --ink: light-dark(#1d1d1f, #f3f1ea);
-  --quiet: light-dark(#6a6a70, #a5a5ad);
   --line: light-dark(#b9b9c0, #5b5c64);
   --accent: light-dark(#0b63ce, #7db7ff);
 }

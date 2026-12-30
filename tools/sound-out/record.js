@@ -1,4 +1,3 @@
-import { makeWord } from '../../public/files/sound-out/dsp.js';
 import { fetchSamples, loadSettings, prepare, toBuffer } from '../../public/files/sound-out/library.js';
 import { SOUNDS } from '../../public/files/sound-out/sounds.js';
 import { PROMPTS, TAKES } from './prompts.js';
@@ -13,7 +12,6 @@ let busy = false;
 let recorded = {};
 let playing = null;
 
-const isHeld = (id) => Boolean(SOUNDS[id] && !SOUNDS[id].quick);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function openMicrophone() {
@@ -98,17 +96,13 @@ async function play(prompt, take, asUsed) {
   await context.resume();
   const samples = await fetchSamples(context, `/recordings/${prompt.id}-${take}.wav`);
   stopPlaying();
-  const held = isHeld(prompt.id);
-  let buffer = toBuffer(context, samples);
-  if (asUsed) {
-    buffer = SOUNDS[prompt.id]
-      ? prepare(context, prompt.id, samples, loadSettings().loopMs).buffer
-      : toBuffer(context, makeWord(samples, context.sampleRate));
-  }
-  playing = new AudioBufferSourceNode(context, { buffer, loop: asUsed && held });
+  const { buffer, held } = asUsed
+    ? prepare(context, prompt.id, samples, loadSettings().loopMs)
+    : { buffer: toBuffer(context, samples), held: false };
+  playing = new AudioBufferSourceNode(context, { buffer, loop: held });
   playing.connect(context.destination);
   playing.start();
-  if (asUsed && held) playing.stop(context.currentTime + 5);
+  if (held) playing.stop(context.currentTime + 5);
 }
 
 function button(text, label, action) {
@@ -123,7 +117,9 @@ function button(text, label, action) {
 }
 
 function showProblem(prompt, take, samples) {
-  const problem = recordingProblem(samples, context.sampleRate, isHeld(prompt.id));
+  const sound = SOUNDS[prompt.id];
+  const held = Boolean(sound && !sound.quick);
+  const problem = recordingProblem(samples, context.sampleRate, held);
   if (!problem) return;
   const note = document.createElement('p');
   note.className = 'problem';

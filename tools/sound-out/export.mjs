@@ -4,30 +4,29 @@
 //   node tools/sound-out/export.mjs        exports everything recorded
 //   node tools/sound-out/export.mjs m ee   exports only these
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeQuick, makeWord, steadyPart } from '../../public/files/sound-out/dsp.js';
+import { makeQuick, makeWord, scaleToPeak, steadyPart } from '../../public/files/sound-out/dsp.js';
 import { SOUNDS, WORDS } from '../../public/files/sound-out/sounds.js';
+import { listRecordings, readTake } from './recordings.mjs';
 import { decodeWav, encodeWav } from './wav.js';
 
-const RECORDINGS = join(import.meta.dirname, 'recordings');
 const SOUND_FILES = join(import.meta.dirname, '../../public/files/sound-out/sounds');
 const HELD_SECONDS = 2.5;
 
 const all = [...Object.keys(SOUNDS), ...Object.keys(WORDS).map((word) => `word-${word}`)];
 const wanted = process.argv.length > 2 ? process.argv.slice(2) : all;
-const best = await readFile(join(RECORDINGS, 'best.json'), 'utf8').then(JSON.parse, () => ({}));
-const files = await readdir(RECORDINGS);
+const recorded = await listRecordings();
 const work = await mkdtemp(join(tmpdir(), 'sound-out-'));
 
 for (const id of wanted) {
-  const take = best[id] ?? 1;
-  if (!all.includes(id) || !files.includes(`${id}-${take}.wav`)) {
+  const take = recorded[id]?.best;
+  if (!all.includes(id) || !take) {
     console.log(`${id}: no recording, skipped`);
     continue;
   }
-  const { samples, rate } = decodeWav(await readFile(join(RECORDINGS, `${id}-${take}.wav`)));
+  const { samples, rate } = decodeWav(await readTake(`${id}-${take}`));
   const sound = SOUNDS[id];
   let part;
   if (!sound) part = makeWord(samples, rate);
@@ -35,10 +34,9 @@ for (const id of wanted) {
   else part = steadyPart(samples, rate, HELD_SECONDS);
 
   // Even volume suits the compression, and silence either side protects the edges.
-  const peak = part.reduce((max, v) => Math.max(max, Math.abs(v)), 1e-6);
   const edge = Math.round(rate * 0.06);
   const padded = new Float32Array(part.length + edge * 2);
-  padded.set(part.map((v) => (v * 0.6) / peak), edge);
+  padded.set(scaleToPeak(part, 0.6), edge);
 
   const wav = join(work, `${id}.wav`);
   await writeFile(wav, Buffer.from(encodeWav(padded, rate)));

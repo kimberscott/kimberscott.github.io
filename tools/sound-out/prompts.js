@@ -1,5 +1,5 @@
 // What the recording page asks for.
-import { WORDS } from '../../public/files/sound-out/sounds.js';
+import { SOUNDS, WORDS } from '../../public/files/sound-out/sounds.js';
 
 export const TAKES = 3;
 
@@ -9,13 +9,21 @@ export const MAX_TAKES = 9;
 const HOLD = 'Hold it steady, same pitch and loudness, until recording stops.';
 const QUICK = 'Say it once, short and crisp, with no “uh” after it.';
 
+// How each sound is shown, and a word that has it. Every sound needs a line.
+const SAY = {
+  m: ['mmm', 'As in “am”.'],
+  s: ['sss', 'As in “sat”.'],
+  a: ['aaa', 'Short a, as in “cat”.'],
+  ee: ['eee', 'Long e, as in “see”.'],
+  t: ['t', 'As in “sat”.'],
+  k: ['c', 'As in “cat”.'],
+};
+
 export const PROMPTS = [
-  { id: 'm', label: 'mmm', hint: `As in “am”. ${HOLD}`, seconds: 4 },
-  { id: 's', label: 'sss', hint: `As in “sat”. ${HOLD}`, seconds: 4 },
-  { id: 'a', label: 'aaa', hint: `Short a, as in “cat”. ${HOLD}`, seconds: 4 },
-  { id: 'ee', label: 'eee', hint: `Long e, as in “see”. ${HOLD}`, seconds: 4 },
-  { id: 't', label: 't', hint: `As in “sat”. ${QUICK}`, seconds: 2 },
-  { id: 'k', label: 'c', hint: `As in “cat”. ${QUICK}`, seconds: 2 },
+  ...Object.entries(SOUNDS).map(([id, { quick }]) => {
+    const [label, example] = SAY[id];
+    return { id, label, hint: `${example} ${quick ? QUICK : HOLD}`, seconds: quick ? 2 : 4 };
+  }),
   ...Object.keys(WORDS).map((word) => ({
     id: `word-${word}`,
     label: word,

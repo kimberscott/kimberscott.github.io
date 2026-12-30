@@ -35,34 +35,27 @@ export async function fetchSamples(context, url) {
   return (await context.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
 }
 
+// Makes the playable form of a sound, or of a whole word.
 export function prepare(context, id, samples, loopMs) {
-  const { quick, level } = SOUNDS[id];
-  const result = quick
-    ? makeQuick(samples, context.sampleRate)
-    : makeLoop(samples, context.sampleRate, { loopMs, level });
-  return { held: !quick, buffer: toBuffer(context, result) };
+  const rate = context.sampleRate;
+  const sound = SOUNDS[id];
+  let result;
+  if (!sound) result = makeWord(samples, rate);
+  else if (sound.quick) result = makeQuick(samples, rate);
+  else result = makeLoop(samples, rate, { loopMs, level: sound.level });
+  return { held: Boolean(sound && !sound.quick), buffer: toBuffer(context, result) };
 }
 
-export const prepareAll = (context, samples, loopMs) =>
-  Object.fromEntries(
-    Object.keys(samples).map((id) => [id, prepare(context, id, samples[id], loopMs)]),
-  );
-
-export async function loadLibrary(context, onProgress) {
-  const total = Object.keys(SOUNDS).length + Object.keys(WORDS).length;
+// Returns the samples of every sound, and of every whole word as word-<word>.
+export async function loadSamples(context, onProgress) {
+  const ids = [...Object.keys(SOUNDS), ...Object.keys(WORDS).map((word) => `word-${word}`)];
   let loaded = 0;
-  const load = async (id) => {
-    const samples = await fetchSamples(context, `sounds/${id}.m4a`);
-    onProgress(++loaded, total);
-    return samples;
-  };
-  const collect = async (ids, read) =>
-    Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await read(id)])));
-  const [samples, words] = await Promise.all([
-    collect(Object.keys(SOUNDS), load),
-    collect(Object.keys(WORDS), async (word) =>
-      toBuffer(context, makeWord(await load(`word-${word}`), context.sampleRate)),
-    ),
-  ]);
-  return { samples, words };
+  const entries = await Promise.all(
+    ids.map(async (id) => {
+      const samples = await fetchSamples(context, `sounds/${id}.m4a`);
+      onProgress(++loaded, ids.length);
+      return [id, samples];
+    }),
+  );
+  return Object.fromEntries(entries);
 }

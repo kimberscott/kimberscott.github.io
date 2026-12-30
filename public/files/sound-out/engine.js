@@ -14,16 +14,16 @@ const RISE = curve(Math.sin);
 const FALL = curve(Math.cos);
 
 export class Engine {
-  constructor(context) {
+  // sounds is { id: { held, buffer } }, and can be added to at any time.
+  constructor(context, fadeMs) {
     this.context = context;
     this.output = new GainNode(context, { gain: 0.9 });
     this.output.connect(context.destination);
     this.sounds = {};
-    this.fadeMs = 30;
+    this.fadeMs = fadeMs;
     this.waiting = [];
     this.current = null;
     this.lifted = true;
-    this.onStart = () => {};
   }
 
   touch() {
@@ -74,7 +74,6 @@ export class Engine {
     const minimum = sound.held
       ? Math.min(MAX_MIN_HELD, Math.max(MIN_HELD, (this.fadeMs / 1000) * 1.25))
       : Math.min(MIN_QUICK, sound.buffer.duration);
-    this.onStart(id);
     return {
       freeAt: this.context.currentTime + minimum,
       voice: this.#play(sound.buffer, sound.held),

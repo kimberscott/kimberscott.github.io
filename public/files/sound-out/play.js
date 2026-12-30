@@ -1,6 +1,6 @@
 import { Ball } from './ball.js';
 import { Engine } from './engine.js';
-import { DEFAULTS, loadLibrary, loadSettings, prepareAll, saveSettings } from './library.js';
+import { DEFAULTS, loadSamples, loadSettings, prepare, saveSettings } from './library.js';
 import { SOUNDS, WORDS } from './sounds.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,7 +8,7 @@ const letters = $('letters');
 const track = $('track');
 
 const settings = loadSettings();
-let library;
+let samples;
 let engine;
 let word;
 let stops = []; // One per sound: { sound, letter, mark, caret, x, from }, in order.
@@ -22,7 +22,6 @@ const ball = new Ball({
     engine.context.resume();
     engine.touch();
     measure();
-    position = -1;
   },
   onMove: moveTo,
   onLetGo() {
@@ -63,6 +62,16 @@ function showWord(next) {
   ball.element.setAttribute('aria-valuemax', stops.length);
   measure();
   showPosition();
+  prepareWord();
+}
+
+// Building a loop takes a moment, so only the sounds a word needs are made, and
+// before the ball can reach them.
+function prepareWord() {
+  if (!engine) return;
+  for (const id of [...stops.map((stop) => stop.sound), `word-${word}`]) {
+    engine.sounds[id] ??= prepare(engine.context, id, samples[id], settings.loopMs);
+  }
 }
 
 // Each sound's zone starts halfway from the letter before it. A silent letter
@@ -72,21 +81,16 @@ function showWord(next) {
 function measure() {
   const left = track.getBoundingClientRect().left;
   const nearest = ball.element.offsetWidth * 0.6; // Room to pick up the ball in silence.
-  let previousRight = null;
-  for (const letter of letters.children) {
-    const box = letter.getBoundingClientRect();
-    const stop = stops.find((s) => s.letter === letter);
-    if (stop) {
-      stop.x = box.left + box.width / 2 - left;
-      const before = stops[stops.indexOf(stop) - 1];
-      const edge = previousRight === null ? box.left : (previousRight + box.left) / 2;
-      if (stop.caret) stop.from = stop.x - 6;
-      else if (before?.caret) stop.from = before.x + 6;
-      else stop.from = Math.min(stop.x, Math.max(nearest, edge - left));
-      stop.mark.style.left = `${stop.x}px`;
-    }
-    previousRight = box.right;
-  }
+  stops.forEach((stop, i) => {
+    const box = stop.letter.getBoundingClientRect();
+    const letterBefore = stop.letter.previousElementSibling?.getBoundingClientRect();
+    const edge = letterBefore ? (letterBefore.right + box.left) / 2 : box.left;
+    stop.x = box.left + box.width / 2 - left;
+    if (stop.caret) stop.from = stop.x - 6;
+    else if (stops[i - 1]?.caret) stop.from = stops[i - 1].x + 6;
+    else stop.from = Math.min(stop.x, Math.max(nearest, edge - left));
+    stop.mark.style.left = `${stop.x}px`;
+  });
 }
 
 // Keeps a ball resting on a boundary from flickering between two sounds.
@@ -167,7 +171,7 @@ for (const name of Object.keys(WORDS)) {
 $('whole').addEventListener('click', () => {
   engine.context.resume();
   engine.silence();
-  engine.playOnce(library.words[word]);
+  engine.playOnce(engine.sounds[`word-${word}`].buffer);
 });
 
 function showSettings() {
@@ -179,12 +183,14 @@ function showSettings() {
 }
 
 function changeSettings(change) {
+  const newLoops = 'loopMs' in change && change.loopMs !== settings.loopMs;
   Object.assign(settings, change);
   saveSettings(settings);
   showSettings();
   engine.fadeMs = settings.fadeMs;
-  if ('loopMs' in change) {
-    engine.sounds = prepareAll(engine.context, library.samples, settings.loopMs);
+  if (newLoops) {
+    engine.sounds = {};
+    prepareWord();
   }
 }
 
@@ -208,12 +214,11 @@ $('start').addEventListener('click', async () => {
     // Created and resumed during the press, which is what unlocks sound.
     context = new AudioContext({ latencyHint: 'interactive' });
     await context.resume();
-    library = await loadLibrary(context, (loaded, total) => {
+    samples = await loadSamples(context, (loaded, total) => {
       $('start-message').textContent = `Loading sounds… ${loaded} of ${total}`;
     });
-    engine = new Engine(context);
-    engine.fadeMs = settings.fadeMs;
-    engine.sounds = prepareAll(context, library.samples, settings.loopMs);
+    engine = new Engine(context, settings.fadeMs);
+    prepareWord();
     globalThis.soundOut = { engine }; // For looking into problems from the console.
     $('cover').remove();
     behindCover.forEach((element) => (element.inert = false));
