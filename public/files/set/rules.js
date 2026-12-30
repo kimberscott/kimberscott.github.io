@@ -22,9 +22,78 @@ export function shuffle(items) {
   return result;
 }
 
-/** Three cards are a set if each attribute is all the same or all different. */
-export function isSet(cards) {
-  return Object.keys(ATTRIBUTES).every(
-    (name) => new Set(cards.map((card) => card[name])).size !== 2
+/** For each attribute, how many of the cards have each value. */
+export function compareCards(cards) {
+  return Object.keys(ATTRIBUTES).map((name) => {
+    const values = new Map();
+    for (const card of cards) values.set(card[name], (values.get(card[name]) ?? 0) + 1);
+    return { name, values };
+  });
+}
+
+/** Three cards are a trio if each attribute is all the same or all different. */
+export function isTrio(cards) {
+  return compareCards(cards).every(({ values }) => values.size !== 2);
+}
+
+/** The one card that makes a trio with two different cards. */
+export function completeTrio(a, b) {
+  return Object.fromEntries(
+    Object.entries(ATTRIBUTES).map(([name, values]) => [
+      name,
+      a[name] === b[name]
+        ? a[name]
+        : values.find((value) => value !== a[name] && value !== b[name]),
+    ])
   );
+}
+
+/**
+ * Splits four different cards into two pairs, and finds the missing card that would make a trio
+ * with each pair. The cards are a bridge if both pairs need the same card, so this picks the split
+ * where the missing cards are most alike, and lists the attributes where they still differ. At most
+ * one split works, and the missing card is then never one of the four.
+ */
+export function pairUp([a, b, c, d]) {
+  const splits = [
+    [[a, b], [c, d]],
+    [[a, c], [b, d]],
+    [[a, d], [b, c]],
+  ].map((pairs) => {
+    const missing = pairs.map((pair) => completeTrio(...pair));
+    const mismatches = Object.keys(ATTRIBUTES).filter((name) => missing[0][name] !== missing[1][name]);
+    return { pairs, missing, mismatches };
+  });
+  return splits.reduce((best, split) =>
+    split.mismatches.length < best.mismatches.length ? split : best
+  );
+}
+
+export function isBridge(cards) {
+  return pairUp(cards).mismatches.length === 0;
+}
+
+export const GOALS = {
+  trio: { size: 3, isAnswer: isTrio },
+  bridge: { size: 4, isAnswer: isBridge },
+};
+
+/**
+ * Finds an answer that uses all the cards at the `including` indexes. Returns the indexes of its
+ * cards, or null if there is none. Empty slots in `slots` are null.
+ */
+export function findAnswer(slots, goal, including = []) {
+  const { size, isAnswer } = GOALS[goal];
+  const candidates = [...slots.keys()].filter((i) => slots[i] && !including.includes(i));
+
+  function extend(indexes, start) {
+    if (indexes.length === size) return isAnswer(indexes.map((i) => slots[i])) ? indexes : null;
+    for (let next = start; next < candidates.length; next++) {
+      const answer = extend([...indexes, candidates[next]], next + 1);
+      if (answer) return answer;
+    }
+    return null;
+  }
+
+  return extend(including, 0);
 }

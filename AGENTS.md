@@ -39,3 +39,7 @@ Use the Playwright MCP server (`playwright` in `.mcp.json`) to see and try pages
 3. For interactive projects, use them: click through the main flow and check the console for errors.
 
 Screenshots go in `.playwright-mcp/`, which is gitignored.
+
+## Pull requests
+
+Write the description from `.github/pull_request_template.md`, including when using `gh pr create`, which doesn't fill it in if you pass a body. Fill in the "AI use" section with the model and a usage estimate, and delete sections that don't apply.
