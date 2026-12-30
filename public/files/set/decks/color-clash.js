@@ -75,7 +75,7 @@ export default {
     const { text, tag, direction } = look(word, language);
     // Chinese characters are twice as wide as letters. Only the longest words need to shrink.
     const letters = language.id === 'zh' ? text.length * 2 : text.length;
-    const size = Math.min(language.id === 'zh' ? 24 : 18.5, 155 / letters);
+    const size = Math.min(language.id === 'zh' ? 24 : 18.5, 140 / letters);
     return `<span class="clash at-${place.id}" style="color:${ink.ink}">
       <span lang="${tag}" dir="${direction}" style="--size:${size}cqw">${text}</span>
       ${bars ? colorBars(built.attributes[2], ink) : ''}

@@ -14,7 +14,7 @@ const countText = document.querySelector('#count');
 const notes = document.querySelector('#notes');
 const samples = document.querySelector('#samples');
 const odds = document.querySelector('#odds');
-const playLink = document.querySelector('#play');
+const playLink = document.querySelector('#play_link');
 const wordList = document.querySelector('#word_list');
 
 let { deck, choices } = fromQuery(location.search);
