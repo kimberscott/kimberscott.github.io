@@ -24,5 +24,3 @@
 
 - Model: <!-- e.g. Claude Opus 5.6 -->
 - Estimated usage: <!-- tokens and/or cost, and what it covers; "unknown" beats a guess -->
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
