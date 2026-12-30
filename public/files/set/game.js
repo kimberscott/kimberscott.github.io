@@ -2,6 +2,7 @@ import { SHAKE_MS, buttonFor, clearBoard, layOut, shake } from './board.js';
 import { countOf, createElement, describe, explainAnswer } from './cards.js';
 import { GOALS, createDeck, findAnswer, shuffle } from './rules.js';
 import { Stopwatch } from './stopwatch.js';
+import { openTutorial } from './tutorial.js';
 
 const ROWS = 3;
 const STARTING_CARDS = 12;
@@ -28,6 +29,7 @@ const EXAMPLE_BRIDGE = [
   { number: 3, color: 'red', texture: 'open', shape: 'oval' },
 ];
 
+const main = document.querySelector('main');
 const board = document.querySelector('#board');
 const modes = document.querySelector('#modes');
 const goalText = document.querySelector('#goal');
@@ -53,6 +55,8 @@ const pauseButton = document.querySelector('#pause');
 const rules = document.querySelector('#rules');
 
 let mode = 'trio';
+// The game waits while the tutorial is open.
+let inTutorial = false;
 // Which of the mode's goals is current.
 let turn;
 let deck;
@@ -80,6 +84,7 @@ const goalAt = (turnNumber) => MODES[mode][turnNumber % MODES[mode].length];
 const currentGoal = () => goalAt(turn);
 
 function startGame() {
+  closeTutorial();
   clearTimeout(timeout);
   timeout = undefined;
   hidden = false;
@@ -92,6 +97,24 @@ function startGame() {
   hints = 0;
   misses = 0;
   startMode();
+}
+
+function showTutorial() {
+  inTutorial = true;
+  main.classList.add('learning');
+  render();
+  openTutorial(() => {
+    mode = 'trio';
+    closeTutorial();
+    startMode();
+  });
+}
+
+/** Goes back to the game, in the mode that was last played. */
+function closeTutorial() {
+  inTutorial = false;
+  main.classList.remove('learning');
+  modes.querySelector(`[value=${mode}]`).checked = true;
 }
 
 /** Starts looking for the mode's first goal, on whatever board is showing. */
@@ -258,7 +281,7 @@ function render() {
   dealButton.textContent = DEAL_LABELS[Math.min(CARDS_PER_DEAL, deck.length)];
 
   const timed = timerToggle.checked;
-  stopwatch.running = timed && !paused && !over;
+  stopwatch.running = timed && !paused && !over && !inTutorial;
   clock.hidden = !timed;
   pauseButton.disabled = timeout !== undefined || over;
   pauseButton.ariaLabel = paused ? 'Resume' : 'Pause';
@@ -295,7 +318,12 @@ document.querySelector('#restart').addEventListener('click', startGame);
 hintButton.addEventListener('click', giveHint);
 dealButton.addEventListener('click', dealMore);
 modes.addEventListener('change', (event) => {
+  if (event.target.value === 'tutorial') {
+    showTutorial();
+    return;
+  }
   mode = event.target.value;
+  closeTutorial();
   startMode();
 });
 timerToggle.addEventListener('change', () => {

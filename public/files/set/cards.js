@@ -1,5 +1,5 @@
 // Draws cards, and explains why cards are or aren't an answer.
-import { compareCards, pairUp } from './rules.js';
+import { compareCards, completeTrio, pairUp } from './rules.js';
 
 const SHAPE_PATHS = {
   oval: 'M13 0H41A13 13 0 0 1 41 26H13A13 13 0 0 1 13 0Z',
@@ -8,7 +8,7 @@ const SHAPE_PATHS = {
     'M6 3.4C16 -8.1 38 14.9 48 3.4C53 -2.4 58 11.1 48 22.6C38 34.1 16 11.1 6 22.6C1 28.4 -4 14.9 6 3.4Z',
 };
 
-const ATTRIBUTE_NAMES = { number: 'number', color: 'color', texture: 'shading', shape: 'shape' };
+export const ATTRIBUTE_NAMES = { number: 'number', color: 'color', texture: 'shading', shape: 'shape' };
 
 export const createElement = (tag, properties) =>
   Object.assign(document.createElement(tag), properties);
@@ -52,13 +52,39 @@ const arrow = (text) => createElement('span', { ariaHidden: 'true', textContent:
 const paragraph = (textContent) => createElement('p', { textContent });
 
 /** Joins words as in "color", "color and shape" or "number, color and shape". */
-const listWords = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
+export const listWords = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
 /** Elements that show an attempted answer and say what makes it right or wrong. */
 export function explainAnswer(goal, cards) {
   return goal === 'trio' ? explainTrio(cards) : explainBridge(cards);
+}
+
+// How to say what cards have, for one card, for two, and after "must".
+const VERBS = {
+  number: ['has', 'have', 'have'],
+  color: ['is', 'are', 'be'],
+  texture: ['is', 'are', 'be'],
+  shape: ['shows', 'show', 'show'],
+};
+
+/**
+ * Says what a third card needs in one attribute to make a trio with two cards, as text and elements.
+ * For example, "One is red and one is green, so the third must be purple."
+ */
+export function explainThird(name, first, second) {
+  const [one, both, must] = VERBS[name];
+  const value = (card) => (name === 'shape' ? `${card.shape}s` : String(card[name]));
+  const isSame = first[name] === second[name];
+  const reason = isSame
+    ? `Both ${both} ${value(first)}`
+    : `One ${one} ${value(first)} and one ${one} ${value(second)}`;
+  return [
+    `${reason}, so the third must ${must} `,
+    createElement('strong', { textContent: value(completeTrio(first, second)) }),
+    isSame ? ' too.' : '.',
+  ];
 }
 
 function explainTrio(cards) {

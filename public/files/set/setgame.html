@@ -31,6 +31,7 @@
     </header>
     <main>
       <fieldset id="modes" aria-label="Look for">
+        <label><input type="radio" name="mode" value="tutorial" autocomplete="off">Tutorial</label>
         <label><input type="radio" name="mode" value="trio" autocomplete="off" checked>Trio</label>
         <label><input type="radio" name="mode" value="bridge" autocomplete="off">Bridge</label>
         <label><input type="radio" name="mode" value="alternating" autocomplete="off">Alternate</label>
@@ -46,7 +47,7 @@
           </button>
         </p>
       </div>
-      <div id="board" role="group" aria-label="Cards"></div>
+      <div id="board" class="board" role="group" aria-label="Cards"></div>
       <div id="actions">
         <button id="hint">Hint</button>
         <button id="deal_more">Three more!</button>
@@ -61,6 +62,23 @@
         <summary id="last_answer_title"></summary>
         <div id="last_answer_content"></div>
       </details>
+      <div id="tutorial_intro" class="lesson">
+        <h2 id="tutorial_title"></h2>
+        <p id="tutorial_dots" role="img"></p>
+        <p id="tutorial_prompt" aria-live="polite"></p>
+      </div>
+      <div id="tutorial_stage" class="lesson"></div>
+      <div id="tutorial_panel" class="lesson">
+        <table id="tutorial_table">
+          <thead><tr><th scope="col">Feature</th><th scope="col">These two</th><th scope="col">Third</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="tutorial_feedback" role="status"></p>
+        <div id="tutorial_buttons">
+          <button id="tutorial_back">Back</button>
+          <button id="tutorial_next">Next</button>
+        </div>
+      </div>
     </main>
   </div>
   <dialog id="rules" aria-labelledby="rules_title">

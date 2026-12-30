@@ -105,10 +105,12 @@ function animateArrivals(cards, before, delay) {
   }
 }
 
-export function shake(cards) {
+export const shake = (cards) => shakeElements(cards.map(buttonFor));
+
+export function shakeElements(elements) {
   if (reducedMotion.matches) return;
-  for (const card of cards) {
-    buttons.get(card).animate(
+  for (const element of elements) {
+    element.animate(
       { translate: ['0', '-6px', '6px', '-5px', '5px', '-2px', '0'] },
       { duration: SHAKE_MS * 0.8 }
     );
