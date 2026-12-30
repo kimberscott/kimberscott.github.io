@@ -57,8 +57,8 @@ function showSettings() {
   const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}.`;
   const pitch = PITCH_LEVELS[pitchLevel].summary;
   const rhythm = RHYTHM_LEVELS[rhythmLevel].summary;
-  $('pitch_help').textContent = capital(mode === 'rhythm' ? `${upToChoices(pitch)}; the same in every choice` : pitch);
-  $('rhythm_help').textContent = capital(mode === 'pitch' ? `${upToChoices(rhythm)}; the same in every choice` : rhythm);
+  $('pitch_help').textContent = capital(mode === 'rhythm' ? `${upToChoices(pitch)} (choices are all the same)` : pitch);
+  $('rhythm_help').textContent = capital(mode === 'pitch' ? `${upToChoices(rhythm)} (choices are all the same)` : rhythm);
   const speedName = { 1: '', 0.75: ', slow', 0.5: ', half speed' }[speed];
   $('level_note').textContent = `pitch ${pitchLevel}, rhythm ${rhythmLevel}${speedName}`;
 }
