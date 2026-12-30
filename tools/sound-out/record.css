@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#fffdf7, #191a1d);
+  --ink: light-dark(#1d1d1f, #f3f1ea);
+  --quiet: light-dark(#6a6a70, #a5a5ad);
+  --line: light-dark(#b9b9c0, #5b5c64);
+}
+
+* { box-sizing: border-box; }
+body {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem;
+  background: var(--back);
+  color: var(--ink);
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+section { padding: 1rem 0; border-top: 1px solid var(--line); }
+h2 { margin: 0; font-size: 1.5rem; }
+h2 + p { margin: 0.2rem 0 0.75rem; color: var(--quiet); }
+.take { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.take label { padding: 0.5rem; }
+.take .problem { flex-basis: 100%; margin: 0; font-size: 0.9rem; }
+#status { position: sticky; top: 0; z-index: 1; padding: 0.75rem 0; background: var(--back); }
+#status p { margin: 0 0 0.4rem; font-weight: 600; }
+#status meter { width: 100%; }

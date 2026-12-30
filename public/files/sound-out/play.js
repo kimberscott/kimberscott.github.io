@@ -1,0 +1,224 @@
+import { Ball } from './ball.js';
+import { Engine } from './engine.js';
+import { DEFAULTS, loadLibrary, loadSettings, prepareAll, saveSettings } from './library.js';
+import { SOUNDS, WORDS } from './sounds.js';
+
+const $ = (id) => document.getElementById(id);
+const letters = $('letters');
+const track = $('track');
+
+const settings = loadSettings();
+let library;
+let engine;
+let word;
+let stops = []; // One per sound: { sound, letter, mark, caret, x, from }, in order.
+let position = -1; // Index into stops, or -1 before the first sound.
+
+const ball = new Ball({
+  element: $('ball'),
+  track,
+  onPickUp() {
+    ball.element.classList.remove('nudge');
+    engine.context.resume();
+    engine.touch();
+    measure();
+    position = -1;
+  },
+  onMove: moveTo,
+  onLetGo() {
+    engine.lift();
+    position = -1;
+    showPosition();
+  },
+});
+
+function showWord(next) {
+  ball.letGo();
+  engine?.silence();
+  word = next;
+  letters.replaceChildren();
+  $('marks').replaceChildren();
+  stops = [];
+  for (const [text, sound] of WORDS[word]) {
+    const letter = document.createElement('span');
+    letter.textContent = text;
+    letters.append(letter);
+    if (!sound) {
+      letter.className = 'silent';
+      continue;
+    }
+    const mark = document.createElement('div');
+    $('marks').append(mark);
+    stops.push({ sound, letter, mark });
+  }
+  // A quick sound that leads into another gets a caret: go past, don't stop.
+  stops.forEach((stop, i) => {
+    stop.caret = Boolean(SOUNDS[stop.sound].quick) && i < stops.length - 1;
+    stop.mark.className = stop.caret ? 'caret' : 'dot';
+  });
+  for (const button of $('words').children) {
+    button.setAttribute('aria-pressed', String(button.textContent === word));
+  }
+  ball.element.setAttribute('aria-valuemax', stops.length);
+  measure();
+  showPosition();
+}
+
+// Each sound's zone starts halfway from the letter before it. A silent letter
+// has no zone, so the sound before it carries on underneath. A caret's zone
+// starts at the caret, so its sound and the push come together.
+function measure() {
+  const left = track.getBoundingClientRect().left;
+  const nearest = ball.element.offsetWidth * 0.6; // Room to pick up the ball in silence.
+  let previousRight = null;
+  for (const letter of letters.children) {
+    const box = letter.getBoundingClientRect();
+    const stop = stops.find((s) => s.letter === letter);
+    if (stop) {
+      stop.x = box.left + box.width / 2 - left;
+      const edge = previousRight === null ? box.left : (previousRight + box.left) / 2;
+      stop.from = stop.caret ? stop.x - 6 : Math.min(stop.x, Math.max(nearest, edge - left));
+      stop.mark.style.left = `${stop.x}px`;
+    }
+    previousRight = box.right;
+  }
+}
+
+// Keeps a ball resting on a boundary from flickering between two sounds.
+const STICKY = 5;
+
+function positionAt(x) {
+  return stops.findLastIndex((stop, i) => x >= stop.from + (i <= position ? -STICKY : STICKY));
+}
+
+function moveTo(x) {
+  const target = positionAt(x);
+  if (target === position) return;
+  const forward = target > position;
+  // Visit everything passed on the way, since a fast finger can skip letters
+  // between two pointer events.
+  while (position !== target) {
+    position += forward ? 1 : -1;
+    engine.visit(stops[position]?.sound ?? null);
+  }
+  showPosition();
+  if (forward && stops[position].caret) {
+    stops[position].mark.classList.add('pushed');
+    ball.push(stops[position + 1].x);
+  }
+}
+
+function showPosition() {
+  stops.forEach((stop, i) => {
+    stop.letter.classList.toggle('on', i === position);
+    stop.mark.classList.toggle('on', i === position);
+    if (i > position) stop.mark.classList.remove('pushed');
+  });
+  ball.element.setAttribute('aria-valuenow', position + 1);
+  ball.element.setAttribute('aria-valuetext', stops[position]?.letter.textContent ?? 'start');
+}
+
+ball.element.addEventListener('keydown', (event) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (event.key === 'Escape') ball.letGo();
+  if (!step || ball.pointer !== null) return;
+  event.preventDefault();
+  if (!ball.held) ball.pickUp();
+  const next = Math.min(stops.length - 1, position + step);
+  if (next < 0) ball.letGo();
+  else ball.moveTo(stops[next].x);
+});
+ball.element.addEventListener('blur', () => ball.letGo());
+
+// Touching anywhere else on the arrow points back to the ball.
+track.addEventListener('pointerdown', (event) => {
+  if (event.target === ball.element || ball.held) return;
+  ball.element.classList.remove('nudge');
+  void ball.element.offsetWidth; // Restarts the animation.
+  ball.element.classList.add('nudge');
+});
+
+// A long press would otherwise open a menu or select text.
+$('stage').addEventListener('contextmenu', (event) => event.preventDefault());
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  ball.letGo();
+  engine?.silence();
+});
+addEventListener('resize', () => {
+  ball.letGo();
+  measure();
+});
+
+for (const name of Object.keys(WORDS)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = name;
+  button.addEventListener('click', () => showWord(name));
+  $('words').append(button);
+}
+
+$('whole').addEventListener('click', () => {
+  engine.context.resume();
+  engine.silence();
+  engine.playOnce(library.words[word]);
+});
+
+function showSettings() {
+  $('loop').value = settings.loopMs;
+  $('fade').value = settings.fadeMs;
+  $('loop-value').textContent = `${settings.loopMs} ms`;
+  $('fade-value').textContent = `${settings.fadeMs} ms`;
+}
+
+function changeSettings(change) {
+  Object.assign(settings, change);
+  saveSettings(settings);
+  showSettings();
+  engine.fadeMs = settings.fadeMs;
+  if ('loopMs' in change) {
+    engine.sounds = prepareAll(engine.context, library.samples, settings.loopMs);
+  }
+}
+
+// Rebuilding the loops takes a moment, so it waits until the slider is released.
+$('loop').addEventListener('input', () => {
+  $('loop-value').textContent = `${$('loop').value} ms`;
+});
+$('loop').addEventListener('change', () => changeSettings({ loopMs: Number($('loop').value) }));
+$('fade').addEventListener('input', () => changeSettings({ fadeMs: Number($('fade').value) }));
+$('reset').addEventListener('click', () => changeSettings({ ...DEFAULTS }));
+
+const behindCover = document.querySelectorAll('nav, main, footer');
+behindCover.forEach((element) => (element.inert = true));
+
+$('start').addEventListener('click', async () => {
+  $('start').disabled = true;
+  $('start-message').textContent = 'Loading sounds…';
+  let context;
+  try {
+    // Created and resumed during the press, which is what unlocks sound.
+    context = new AudioContext({ latencyHint: 'interactive' });
+    await context.resume();
+    library = await loadLibrary(context, (loaded, total) => {
+      $('start-message').textContent = `Loading sounds… ${loaded} of ${total}`;
+    });
+    engine = new Engine(context);
+    engine.fadeMs = settings.fadeMs;
+    engine.sounds = prepareAll(context, library.samples, settings.loopMs);
+    globalThis.soundOut = { engine }; // For looking into problems from the console.
+    $('cover').remove();
+    behindCover.forEach((element) => (element.inert = false));
+    measure();
+  } catch (error) {
+    console.error(error);
+    context?.close();
+    $('start').disabled = false;
+    $('start-message').textContent =
+      'The sounds did not load. Check the connection, then press Start again.';
+  }
+});
+
+showSettings();
+showWord(Object.keys(WORDS)[0]);

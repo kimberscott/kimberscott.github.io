@@ -1,0 +1,162 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#fffdf7, #191a1d);
+  --ink: light-dark(#1d1d1f, #f3f1ea);
+  --quiet: light-dark(#6a6a70, #a5a5ad);
+  --line: light-dark(#b9b9c0, #5b5c64);
+  --accent: light-dark(#0b63ce, #7db7ff);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  margin: 0;
+  overscroll-behavior: none;
+  background: var(--back);
+  color: var(--ink);
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button[aria-pressed='true'] { border-color: var(--accent); outline: 1px solid var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+#words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+  padding: 1rem 0.5rem;
+}
+
+#stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#letters {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.16em;
+  padding-left: 1.5rem;
+  font-size: min(27vw, 34vh, 13rem);
+  line-height: 1.15;
+}
+#letters .on { color: var(--accent); }
+#letters .silent { font-size: 0.5em; }
+
+/* Kept away from the screen edges, where Android's Back gesture starts. */
+#track {
+  position: relative;
+  width: calc(100% - 6rem);
+  max-width: 44rem;
+  height: 7rem;
+  margin: 0 auto;
+}
+#line, .dot, .caret, #ball {
+  position: absolute;
+  top: 3rem;
+}
+#line {
+  left: 0;
+  width: 100%;
+  height: 6px;
+  background: var(--line);
+  transform: translateY(-50%);
+}
+#line::after {
+  content: '';
+  position: absolute;
+  right: -14px;
+  top: 50%;
+  border: 13px solid transparent;
+  border-left: 18px solid var(--line);
+  border-right: 0;
+  transform: translateY(-50%);
+}
+.dot, .caret { translate: -50% -50%; }
+.dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+.dot.on { background: var(--accent); }
+.caret {
+  width: 15px;
+  height: 22px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 32% 0, 100% 50%, 32% 100%, 0 100%, 68% 50%);
+}
+.caret.on, .caret.pushed { background: var(--accent); }
+.caret.pushed { animation: flick 0.3s ease-out; }
+
+#ball {
+  left: 0;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: grab;
+  touch-action: none;
+}
+/* A larger area to touch, and the ring that pulses. */
+#ball::before, #ball::after { content: ''; position: absolute; border-radius: 50%; }
+#ball::before { inset: -14px; }
+#ball::after { inset: 0; border: 3px solid var(--accent); opacity: 0; pointer-events: none; }
+#ball.home { transition: translate 0.3s ease-in-out; animation: breathe 1.6s ease-in-out infinite; }
+#ball.home::after { animation: ripple 1.6s ease-out infinite; }
+#ball.home.nudge { animation: nudge 0.4s ease-out, breathe 1.6s ease-in-out 0.4s infinite; }
+#ball.held { scale: 1.25; opacity: 0.8; cursor: grabbing; }
+
+@keyframes breathe { 50% { scale: 1.08; } }
+@keyframes ripple { from { opacity: 0.6; scale: 1; } 70%, to { opacity: 0; scale: 1.7; } }
+@keyframes nudge { 30% { scale: 1.45; } }
+@keyframes flick { 40% { transform: translateX(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #ball.home, #ball.home::after, #ball.home.nudge, .caret.pushed { animation: none; transition: none; }
+  #ball.home::after { inset: -8px; opacity: 0.6; }
+}
+
+footer {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  padding: 1rem;
+}
+details { width: min(100%, 24rem); }
+summary { padding: 0.6rem 0; text-align: center; cursor: pointer; }
+label { display: block; margin-bottom: 0.75rem; }
+input[type='range'] { display: block; width: 100%; height: 2rem; }
+
+#cover {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--back);
+  text-align: center;
+}
+#cover h1 { margin: 0; }
+#cover p { max-width: 24rem; margin: 0; }
+#start { padding: 1.2rem 3rem; font-size: 1.6rem; background: var(--accent); color: var(--back); }
