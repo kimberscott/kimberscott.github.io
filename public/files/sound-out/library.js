@@ -1,5 +1,5 @@
 // Loads recordings and turns them into playable sounds.
-import { makeLoop, makeQuick, makeWord } from './dsp.js';
+import { makeGlidingLoop, makeLoop, makeQuick, makeStartingLoop, makeWord } from './dsp.js';
 import { SOUNDS, WORDS } from './sounds.js';
 
 export const DEFAULTS = { loopMs: 1000, fadeMs: 200, push: true };
@@ -35,15 +35,31 @@ export async function fetchSamples(context, url) {
   return (await context.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
 }
 
-// Makes the playable form of a sound, or of a whole word.
+// Makes the playable form of a sound, or of a whole word, for the Engine:
+//
+//   { held: false, buffer }                   played once
+//   { held: true, buffer, loopStart }         played, then looped from loopStart
+//   { held: true, buffer, loopStart, glide }  the same, with a glide to leave by
+//   { parts }                                 other sounds, one after another
+//
+// A sound made of parts has no samples, and its parts are prepared separately.
 export function prepare(context, id, samples, loopMs) {
   const rate = context.sampleRate;
   const sound = SOUNDS[id];
-  let result;
-  if (!sound) result = makeWord(samples, rate);
-  else if (sound.quick) result = makeQuick(samples, rate);
-  else result = makeLoop(samples, rate, { loopMs, level: sound.level });
-  return { held: Boolean(sound && !sound.quick), buffer: toBuffer(context, result) };
+  if (sound?.parts) return { parts: sound.parts };
+  if (!sound) return { held: false, buffer: toBuffer(context, makeWord(samples, rate)) };
+  if (sound.quick) return { held: false, buffer: toBuffer(context, makeQuick(samples, rate)) };
+  const options = { loopMs, level: sound.level };
+  if (sound.start) {
+    const { samples: all, loopStart } = makeStartingLoop(samples, rate, options);
+    return { held: true, buffer: toBuffer(context, all), loopStart: loopStart / rate };
+  }
+  if (sound.end) {
+    const { loop, glide } = makeGlidingLoop(samples, rate, options);
+    const buffer = toBuffer(context, loop);
+    return { held: true, buffer, loopStart: 0, glide: toBuffer(context, glide) };
+  }
+  return { held: true, buffer: toBuffer(context, makeLoop(samples, rate, options)), loopStart: 0 };
 }
 
 // Returns the samples of every sound, and of every whole word as word-<word>.

@@ -69,7 +69,8 @@ function showWord(next) {
 // before the ball can reach them.
 function prepareWord() {
   if (!engine) return;
-  for (const id of [...stops.map((stop) => stop.sound), `word-${word}`]) {
+  const sounds = stops.flatMap(({ sound }) => [sound, ...(SOUNDS[sound].parts ?? [])]);
+  for (const id of [...sounds, `word-${word}`]) {
     engine.sounds[id] ??= prepare(engine.context, id, samples[id], settings.loopMs);
   }
 }
@@ -218,6 +219,8 @@ $('start').addEventListener('click', async () => {
       $('start-message').textContent = `Loading sounds… ${loaded} of ${total}`;
     });
     engine = new Engine(context, settings.fadeMs);
+    // For comparing by ear: ?after-quick=60 fades in faster after a quick sound.
+    engine.afterQuickMs = Number(new URLSearchParams(location.search).get('after-quick')) || null;
     prepareWord();
     globalThis.soundOut = { engine }; // For looking into problems from the console.
     $('cover').remove();
