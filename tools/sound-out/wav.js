@@ -1,17 +1,4 @@
-// Checks recordings, and reads and writes them as WAV files.
-import { heldPart, peakOf, removeRumble } from '../../public/files/sound-out/dsp.js';
-
-// Reports problems worth re-recording for, or an empty string.
-export function recordingProblem(recording, rate, held) {
-  const peak = peakOf(recording);
-  if (peak < 0.03) return 'Very quiet. Move closer to the microphone.';
-  if (peak > 0.985) return 'Too loud, so it may crackle. Move back a little.';
-  if (held) {
-    const [from, to] = heldPart(removeRumble(recording), rate);
-    if ((to - from) / rate < 1.5) return 'Short or uneven. Try holding it longer and steadier.';
-  }
-  return '';
-}
+// Reads and writes recordings as WAV files.
 
 export function encodeWav(x, rate) {
   const view = new DataView(new ArrayBuffer(44 + x.length * 2));
