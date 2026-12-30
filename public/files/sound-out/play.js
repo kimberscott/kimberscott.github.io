@@ -1,5 +1,6 @@
 import { Ball } from './ball.js';
 import { Engine } from './engine.js';
+import { drawSymbol } from './letters.js';
 import { DEFAULTS, loadSamples, loadSettings, prepare, saveSettings } from './library.js';
 import { SOUNDS, WORDS } from './sounds.js';
 
@@ -11,7 +12,7 @@ const settings = loadSettings();
 let samples;
 let engine;
 let word;
-let stops = []; // One per sound: { sound, letter, mark, caret, x, from }, in order.
+let stops = []; // One per sound: { text, sound, letter, mark, caret, x, from }, in order.
 let position = -1; // Index into stops, or -1 before the first sound.
 
 const ball = new Ball({
@@ -37,20 +38,21 @@ function showWord(next) {
   word = next;
   letters.replaceChildren();
   $('marks').replaceChildren();
+  letters.setAttribute('aria-label', word);
   stops = [];
+  let wordUnits = 0;
   for (const [text, sound] of WORDS[word]) {
-    const letter = document.createElement('span');
-    // Adding a combining macron draws the line over a long vowel.
-    letter.textContent = SOUNDS[sound]?.line ? `${text}\u0304`.normalize() : text;
+    const letter = drawSymbol(text, { line: SOUNDS[sound]?.line, small: !sound });
+    const units = letter.viewBox.baseVal.width;
+    letter.style.setProperty('--units', units);
+    wordUnits += units;
     letters.append(letter);
-    if (!sound) {
-      letter.className = 'silent';
-      continue;
-    }
+    if (!sound) continue;
     const mark = document.createElement('div');
     $('marks').append(mark);
-    stops.push({ sound, letter, mark });
+    stops.push({ text, sound, letter, mark });
   }
+  letters.style.setProperty('--word-units', wordUnits);
   // A quick sound that leads into another gets a caret: go past, don't stop.
   stops.forEach((stop, i) => {
     stop.caret = Boolean(SOUNDS[stop.sound].quick) && i < stops.length - 1;
@@ -107,8 +109,11 @@ function moveTo(x) {
   // Visit everything passed on the way, since a fast finger can skip letters
   // between two pointer events.
   while (position !== target) {
+    const before = stops[position]?.sound;
     position += forward ? 1 : -1;
-    engine.visit(stops[position]?.sound ?? null);
+    const sound = stops[position]?.sound ?? null;
+    // A held sound carries on through a second letter that says the same.
+    if (sound !== before || SOUNDS[sound].quick) engine.visit(sound);
   }
   showPosition();
   if (settings.push && forward && stops[position].caret) {
@@ -124,7 +129,7 @@ function showPosition() {
     if (i > position) stop.mark.classList.remove('pushed');
   });
   ball.element.setAttribute('aria-valuenow', position + 1);
-  ball.element.setAttribute('aria-valuetext', stops[position]?.letter.textContent ?? 'start');
+  ball.element.setAttribute('aria-valuetext', stops[position]?.text ?? 'start');
 }
 
 ball.element.addEventListener('keydown', (event) => {

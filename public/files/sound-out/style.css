@@ -51,25 +51,35 @@ button[aria-pressed='true'] { border-color: var(--accent); outline: 1px solid va
   -webkit-touch-callout: none;
 }
 
-#letters {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.16em;
-  padding-left: 1.5rem;
-  font-size: min(27vw, 34vh, 13rem);
-  line-height: 1.15;
-}
-#letters .on { color: var(--accent); }
-#letters .silent { font-size: 0.5em; }
-
 /* Kept away from the screen edges, where Android's Back gesture starts. */
-#track {
-  position: relative;
+#letters, #track {
   width: calc(100% - 6rem);
   max-width: 44rem;
-  height: 7rem;
   margin: 0 auto;
+}
+
+/* --unit is the size of one drawing unit (see letters.js): as large as fits,
+   so a long word shrinks to stay above the arrow. The padding leaves room to
+   pick up the ball before the first letter. */
+#letters {
+  --unit: min(0.16vw, 0.18vh, 1.1px, (min(100vw, 50rem) - 7.5rem) / var(--word-units));
+  display: flex;
+  justify-content: center;
+  padding-left: 1.5rem;
+}
+#letters svg {
+  flex: none;
+  width: calc(var(--units) * var(--unit));
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#letters .on { color: var(--accent); }
+
+#track {
+  position: relative;
+  height: 7rem;
 }
 #line, .dot, .caret, #ball {
   position: absolute;
