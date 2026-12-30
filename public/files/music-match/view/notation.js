@@ -1,7 +1,7 @@
 /* Draws a phrase as SVG text. It needs no browser, so the tests can read the result. */
 
 import {
-  alterInKey, pitchName, signatureLetters, writtenEvents, TICKS_PER_BEAT,
+  alterInKey, pitchName, signatureLetters, ticksPerBar, writtenEvents, TICKS_PER_BEAT,
 } from '../engine/theory.js';
 import {
   ACCIDENTALS, ACCIDENTAL_WIDTH, CLEF, DIGITS, FILLED_HEAD, FLAG, HEAD_HALF_WIDTH, OPEN_HEAD, RESTS,
@@ -30,12 +30,12 @@ const naturalWidth = { 1: 19, 2: 23, 3: 27, 4: 30, 6: 35, 8: 40, 12: 46 };
 
 const isDotted = (ticks) => ticks === 3 || ticks === 6 || ticks === 12;
 
-/** Adds pitches, the accidentals to write, and beam groups to the rhythm's events. */
+/** Adds pitches, the accidentals to write, and the beat of the bar to the rhythm's events. */
 function prepare({ key, rhythm, pitches }) {
   const events = writtenEvents(rhythm);
   let bar = -1;
   let inForce = {};
-  const barTicks = rhythm.meter[0] * TICKS_PER_BEAT;
+  const barTicks = ticksPerBar(rhythm.meter);
   for (const event of events) {
     if (event.bar !== bar) {
       bar = event.bar;
@@ -76,12 +76,10 @@ const leftOf = (event) => (event.accidental === undefined ? 0 : ACCIDENTAL_WIDTH
 
 const spaceFor = (event) => naturalWidth[event.ticks] + leftOf(event);
 
-const signatureWidth = (key) => (key.fifths ? Math.abs(key.fifths) * 9.5 + 5 : 0);
-
 /** True if the phrase is too crowded for one line. */
 export function needsTwoLines(phrase) {
   const width = prepare(phrase).reduce((sum, event) => sum + spaceFor(event), 0);
-  return CLEF_SPACE + signatureWidth(phrase.key) + 22 + width + phrase.rhythm.bars.length * BAR_PADDING > WIDTH;
+  return drawStart(phrase.key, phrase.rhythm.meter).x + width + phrase.rhythm.bars.length * BAR_PADDING > WIDTH;
 }
 
 /** Stem directions and ends: `event.stemUp`, `event.stemEnd`, and `group.slope`. */
@@ -113,31 +111,28 @@ const stemX = (event) => event.x + (event.stemUp ? HEAD_HALF_WIDTH - 0.7 : -HEAD
 
 const n = (value) => Math.round(value * 10) / 10;
 
-function drawBeam(from, to, slope, level) {
-  const y = (x, end) => end.stemEnd + slope * (x - stemX(end));
-  const inward = from.event.stemUp ? 1 : -1;
-  const shift = inward * level * BEAM_GAP;
-  const [y1, y2] = [y(from.x, from.event) + shift, y(to.x, from.event) + shift];
+/** Draws a beam between two notes' stems, reaching a little `before` the first and `after` the last. */
+function drawBeam(from, to, slope, level, { before, after } = { before: 0.6, after: 0.6 }) {
+  const inward = from.stemUp ? 1 : -1;
+  const [x1, x2] = [stemX(from) - before, stemX(to) + after];
+  const yAt = (x) => from.stemEnd + slope * (x - stemX(from)) + inward * level * BEAM_GAP;
   const thick = inward * BEAM;
-  return `<path class="beam" data-level="${level + 1}" d="M${n(from.x)} ${n(y1)}L${n(to.x)} ${n(y2)}v${thick}L${n(from.x)} ${n(y1 + thick)}Z"/>`;
+  return `<path class="beam" data-level="${level + 1}" d="M${n(x1)} ${n(yAt(x1))}L${n(x2)} ${n(yAt(x2))}v${thick}L${n(x1)} ${n(yAt(x1) + thick)}Z"/>`;
 }
 
 function drawBeams(group) {
-  const at = (event, dx = 0) => ({ event, x: stemX(event) + dx });
   const { slope } = group;
-  let svg = drawBeam(at(group[0], -0.6), at(group.at(-1), 0.6), slope, 0);
+  let svg = drawBeam(group[0], group.at(-1), slope, 0);
   // Second beams join each run of sixteenths. A lone one gets a stub toward its neighbor.
   for (let i = 0; i < group.length; i++) {
     if (group[i].ticks !== 1) continue;
     const first = i;
     while (group[i + 1]?.ticks === 1) i += 1;
     const isAlone = first === i;
-    svg += drawBeam(
-      at(group[first], isAlone && first > 0 ? -8.5 : -0.6),
-      at(group[i], isAlone && first === 0 ? 8.5 : 0.6),
-      slope,
-      1
-    );
+    svg += drawBeam(group[first], group[i], slope, 1, {
+      before: isAlone && first > 0 ? 8.5 : 0.6,
+      after: isAlone && first === 0 ? 8.5 : 0.6,
+    });
   }
   return svg;
 }
@@ -171,9 +166,9 @@ function drawTie(from, toX, fromX = from.x) {
   const sign = below ? 1 : -1;
   const y = yOf(from.pitch.step) + sign * 7.5;
   const [x1, x2] = [fromX + 2, toX - 2];
-  const third = (x2 - x1) / 4;
-  const curve = (depth) => `${n(x1 + third)} ${n(y + sign * depth)} ${n(x2 - third)} ${n(y + sign * depth)}`;
-  return `<path class="tie" d="M${n(x1)} ${y}C${curve(9)} ${n(x2)} ${y}C${n(x2 - third)} ${n(y + sign * 6.6)} ${n(x1 + third)} ${n(y + sign * 6.6)} ${n(x1)} ${y}Z"/>`;
+  const quarter = (x2 - x1) / 4;
+  const curve = (depth) => `${n(x1 + quarter)} ${n(y + sign * depth)} ${n(x2 - quarter)} ${n(y + sign * depth)}`;
+  return `<path class="tie" d="M${n(x1)} ${y}C${curve(9)} ${n(x2)} ${y}C${n(x2 - quarter)} ${n(y + sign * 6.6)} ${n(x1 + quarter)} ${n(y + sign * 6.6)} ${n(x1)} ${y}Z"/>`;
 }
 
 function drawStart(key, meter) {

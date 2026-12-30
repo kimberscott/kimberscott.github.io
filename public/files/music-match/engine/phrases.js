@@ -89,7 +89,7 @@ export function randomRhythm(random, meter, barCount, level) {
     while (bars.length < barCount) {
       bars.push(
         random() < 0.35
-          ? bars[bars.length % 2 === 0 ? bars.length - 2 : 0].map((cell) => ({ ...cell }))
+          ? bars[0].map((cell) => ({ ...cell }))
           : randomBar(random, meter, level)
       );
     }

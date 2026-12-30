@@ -32,7 +32,7 @@ function readScore(svg) {
       const [, headX, headY] = text.match(/class="head \w+" transform="translate\((-?[\d.]+) (-?[\d.]+)\)/);
       const stem = Number(text.match(/class="stem" d="M([\d.]+)/)[1]);
       const beamCount = beams.filter(({ from, to }) => stem >= from - 0.2 && stem <= to + 0.2).length;
-      const halvings = text.split('<g class="note')[0].includes('class="flag"') ? 1 : beamCount;
+      const halvings = text.includes('class="flag"') ? 1 : beamCount;
       const plain = text.includes('class="head open"') ? 8 : 4 / 2 ** halvings;
       const accidental = text.match(/class="accidental" data-alter="(-?\d)"/);
       found.push({

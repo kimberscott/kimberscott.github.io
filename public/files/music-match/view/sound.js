@@ -87,7 +87,6 @@ export function schedule(phrase, { beatsPerMinute, keepBeat, chordFirst }) {
       loudness: LOUDNESS.note[onset % ticksPerBar(rhythm.meter) === 0 ? 'firstBeat' : 'other'],
     })),
     beatLength,
-    phraseStart,
     beatStart: chordTime,
     end: phraseStart + phraseBeats * beatLength,
   };
@@ -110,11 +109,11 @@ export function stop() {
  */
 export async function play(phrase, options, { onProgress, onEnd }) {
   stop();
-  const mine = { output: null, frame: 0, onEnd };
   const { currentTime } = context();
-  mine.output = audio.createGain();
-  mine.output.gain.setValueAtTime(0.5, currentTime);
-  mine.output.connect(audio.destination);
+  const output = audio.createGain();
+  output.gain.setValueAtTime(0.5, currentTime);
+  output.connect(audio.destination);
+  const mine = { output, frame: 0, onEnd };
   current = mine;
   if (audio.state !== 'running') await audio.resume();
   if (current !== mine) return;
@@ -122,12 +121,12 @@ export async function play(phrase, options, { onProgress, onEnd }) {
   const plan = schedule(phrase, options);
   const start = audio.currentTime + LEAD_IN;
   if (plan.chord) {
-    for (const midi of plan.chord.midis) tone(mine.output, midi, start, plan.chord.length, 0.2);
+    for (const midi of plan.chord.midis) tone(output, midi, start, plan.chord.length, 0.2);
   }
   for (const { time, beat, loudness } of plan.clicks) {
-    click(mine.output, start + time, beat === 0, loudness);
+    click(output, start + time, beat === 0, loudness);
   }
-  for (const { time, length, midi, loudness } of plan.notes) tone(mine.output, midi, start + time, length, loudness);
+  for (const { time, length, midi, loudness } of plan.notes) tone(output, midi, start + time, length, loudness);
 
   const beatsPerBar = phrase.rhythm.meter[0];
   const follow = () => {

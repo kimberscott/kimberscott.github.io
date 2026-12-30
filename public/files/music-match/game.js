@@ -1,13 +1,19 @@
 import { seededRandom } from './engine/random.js';
 import { PITCH_LEVELS, RHYTHM_LEVELS } from './engine/levels.js';
-import { describeDifferences, differences, makeQuestion } from './engine/questions.js';
+import { MODES, describeDifferences, differences, makeQuestion } from './engine/questions.js';
 import { drawPhrase, needsTwoLines } from './view/notation.js';
 import { play, stop } from './view/sound.js';
 
 const BEATS_PER_MINUTE = 88;
 const STORAGE_KEY = 'music-match-settings';
-const DEFAULTS = {
-  mode: 'pitch', pitchLevel: 1, rhythmLevel: 1, speed: 1, keepBeat: true, chordFirst: false,
+/** The values each setting can have, starting with the default. */
+const OPTIONS = {
+  mode: MODES,
+  pitchLevel: Object.keys(PITCH_LEVELS).map(Number),
+  rhythmLevel: Object.keys(RHYTHM_LEVELS).map(Number),
+  speed: [1, 0.75, 0.5],
+  keepBeat: [true, false],
+  chordFirst: [false, true],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -32,12 +38,8 @@ function loadSettings() {
   } catch {
     // Storage can be blocked or hold something unreadable; the defaults still work.
   }
-  const allowed = {
-    mode: ['pitch', 'rhythm', 'both'], pitchLevel: [1, 2, 3, 4], rhythmLevel: [1, 2, 3, 4],
-    speed: [1, 0.75, 0.5], keepBeat: [true, false], chordFirst: [true, false],
-  };
   return Object.fromEntries(
-    Object.entries(DEFAULTS).map(([name, value]) => [name, allowed[name].includes(saved[name]) ? saved[name] : value])
+    Object.entries(OPTIONS).map(([name, values]) => [name, values.includes(saved[name]) ? saved[name] : values[0]])
   );
 }
 
@@ -53,12 +55,12 @@ function showSettings() {
   for (const name of ['mode', 'pitchLevel', 'rhythmLevel', 'speed']) form.elements[name].value = String(settings[name]);
   for (const name of ['keepBeat', 'chordFirst']) form.elements[name].checked = settings[name];
   const { mode, pitchLevel, rhythmLevel, speed } = settings;
-  const upToChoices = (summary) => summary.split(';')[0];
-  const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}.`;
-  const pitch = PITCH_LEVELS[pitchLevel].summary;
-  const rhythm = RHYTHM_LEVELS[rhythmLevel].summary;
-  $('pitch_help').textContent = capital(mode === 'rhythm' ? `${upToChoices(pitch)} (choices are all the same)` : pitch);
-  $('rhythm_help').textContent = capital(mode === 'pitch' ? `${upToChoices(rhythm)} (choices are all the same)` : rhythm);
+  const help = ({ summary, choices }, isTested) => {
+    const text = isTested ? [summary, choices].filter(Boolean).join('; ') : `${summary} (choices are all the same)`;
+    return `${text[0].toUpperCase()}${text.slice(1)}.`;
+  };
+  $('pitch_help').textContent = help(PITCH_LEVELS[pitchLevel], mode !== 'rhythm');
+  $('rhythm_help').textContent = help(RHYTHM_LEVELS[rhythmLevel], mode !== 'pitch');
   const speedName = { 1: '', 0.75: ', slow', 0.5: ', half speed' }[speed];
   $('level_note').textContent = `pitch ${pitchLevel}, rhythm ${rhythmLevel}${speedName}`;
 }
@@ -83,9 +85,10 @@ form.addEventListener('change', () => {
 
 /** Plays the question's phrase, or one of the choices by number. */
 function start(what) {
-  const phrase = question.choices[what === 'question' ? question.answer : what];
+  const index = what === 'question' ? question.answer : what;
+  const phrase = question.choices[index];
   // Follow along on the notation, but only once that can't give the answer away.
-  const notation = picked !== null && document.querySelector(`[data-choice="${what === 'question' ? question.answer : what}"]`);
+  const notation = picked !== null && document.querySelector(`[data-choice="${index}"]`);
   const dots = [...$('beats').children];
   let shownNote = -1;
   const showNote = (note) => {

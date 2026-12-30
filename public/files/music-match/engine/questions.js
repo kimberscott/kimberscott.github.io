@@ -15,6 +15,9 @@ export const MODES = ['pitch', 'rhythm', 'both'];
 const METERS = [[2, 4], [3, 4], [4, 4]];
 const TRIES = 60;
 
+/** How far to move a note, in steps, when the change should be easy to hear. */
+const NOTE_MOVES = [-3, -2, -1, 1, 2, 3];
+
 /* ---- Changing a melody ---- */
 
 const direction = (pitches) => pitches.slice(1).map((pitch, i) => Math.sign(midiOf(pitch) - midiOf(pitches[i])));
@@ -34,9 +37,10 @@ const hasGoodEnding = (pitches, key) => [0, 1, 2, 4].includes(degreeOf(pitches.a
 
 const isUsable = (pitches, key, level) => isGoodMelody(pitches, key, level) && hasGoodEnding(pitches, key);
 
-/** All melodies made by moving one note: by a single step, or at level 3 by an easier amount to hear. */
+/** All melodies made by moving one note: by a single step, or by an amount that is easier to hear. */
 function singleNoteChanges(pitches, key, level) {
-  const sizes = PITCH_LEVELS[level].change === 'step' ? [-1, 1] : [-3, -2, -1, 1, 2, 3];
+  const byStep = PITCH_LEVELS[level].change === 'step';
+  const sizes = byStep ? [-1, 1] : NOTE_MOVES;
   return pitches.flatMap((pitch, index) =>
     sizes
       .map((size) => {
@@ -45,7 +49,7 @@ function singleNoteChanges(pitches, key, level) {
       })
       .filter(({ size, changed }) =>
         isUsable(changed, key, level) &&
-        (level === 4 || Math.abs(size) > 1 || shapeDifference(pitches, changed) > 0)
+        (byStep || Math.abs(size) > 1 || shapeDifference(pitches, changed) > 0)
       )
   );
 }
@@ -55,23 +59,24 @@ function changeRun(random, pitches, key, level) {
   const length = between(random, 2, 3);
   const start = between(random, 1, pitches.length - length);
   const changed = pitches.map((pitch, i) =>
-    i < start || i >= start + length ? pitch : inKey(pitch.step + pick(random, [-3, -2, -1, 1, 2, 3]), key)
+    i < start || i >= start + length ? pitch : inKey(pitch.step + pick(random, NOTE_MOVES), key)
   );
   return isUsable(changed, key, level) && shapeDifference(pitches, changed) > 0 ? changed : null;
 }
 
 function otherMelody(random, pitches, key, rhythm, level) {
   const { change } = PITCH_LEVELS[level];
+  if (change === 'note' || change === 'step') {
+    const options = singleNoteChanges(pitches, key, level);
+    return options.length ? pick(random, options).changed : null;
+  }
   for (let i = 0; i < TRIES; i++) {
-    if (change === 'shape') {
-      const other = randomMelody(random, key, rhythm, level);
-      if (hasClearlyDifferentShape(pitches, other)) return other;
-    } else if (change === 'run') {
+    if (change === 'run') {
       const other = changeRun(random, pitches, key, level);
       if (other) return other;
     } else {
-      const options = singleNoteChanges(pitches, key, level);
-      return options.length ? pick(random, options).changed : null;
+      const other = randomMelody(random, key, rhythm, level);
+      if (hasClearlyDifferentShape(pitches, other)) return other;
     }
   }
   return null;
@@ -108,6 +113,12 @@ export function rhythmDifference(a, b) {
 
 const countAttacks = (rhythm) => attacks(rhythm).length;
 
+/** Replaces the cells numbered `from` to `to` in one bar. */
+const rewrite = (rhythm, { bar, from, to, cells }) => ({
+  ...rhythm,
+  bars: rhythm.bars.with(bar, rhythm.bars[bar].toSpliced(from, to - from + 1, ...cells)),
+});
+
 /** All rhythms made by rewriting a short stretch of one bar with the same number of notes. */
 function localRhythmChanges(rhythm, level) {
   const { window, shift } = RHYTHM_LEVELS[level];
@@ -122,13 +133,11 @@ function localRhythmChanges(rhythm, level) {
         const before = from > 0 ? bar[from - 1] : rhythm.bars[b - 1]?.at(-1);
         if (room > window || bar[to].tie || before?.tie) break;
         for (const cells of waysToFill(tick, room, rhythm.meter, level)) {
-          const changed = {
-            ...rhythm,
-            bars: rhythm.bars.with(b, [...bar.slice(0, from), ...cells, ...bar.slice(to + 1)]),
-          };
+          const change = { bar: b, from, to, cells };
+          const changed = rewrite(rhythm, change);
           if (!isGoodRhythm(changed) || countAttacks(changed) !== count) continue;
           const { ticks } = rhythmDifference(rhythm, changed);
-          if (ticks >= shift[0] && ticks <= shift[1]) changes.push({ bar: b, from, to, cells, changed });
+          if (ticks >= shift[0] && ticks <= shift[1]) changes.push({ ...change, changed });
         }
       }
       tick += lengthOf(firstCell.events);
@@ -143,7 +152,7 @@ const areFarApart = (a, b) => {
 };
 
 function otherRhythm(random, rhythm, level) {
-  if (level > 1) {
+  if (RHYTHM_LEVELS[level].change !== 'whole') {
     const options = localRhythmChanges(rhythm, level);
     return options.length ? pick(random, options).changed : null;
   }
@@ -155,24 +164,27 @@ function otherRhythm(random, rhythm, level) {
 }
 
 function rhythmSet(random, rhythm, level) {
-  if (level >= 3) {
-    const options = shuffled(random, localRhythmChanges(rhythm, level));
-    for (const first of options) {
-      for (const second of options) {
-        if (first.bar > second.bar || (first.bar === second.bar && first.to >= second.from)) continue;
-        // The later stretch goes in first, so the earlier one's cell numbers still hold.
-        const bars = [...rhythm.bars];
-        for (const { bar, from, to, cells } of [second, first]) {
-          bars[bar] = [...bars[bar].slice(0, from), ...cells, ...bars[bar].slice(to + 1)];
-        }
-        const both = { ...rhythm, bars };
-        if (isGoodRhythm(both)) return [rhythm, first.changed, second.changed, both];
-      }
-    }
-    return null;
+  const { change } = RHYTHM_LEVELS[level];
+  if (change === 'whole') {
+    return collect(3, rhythm, areFarApart, () => otherRhythm(random, rhythm, level));
   }
-  const isApart = level === 1 ? areFarApart : (a, b) => rhythmDifference(a, b).ticks >= TICKS_PER_BEAT;
-  return collect(level === 1 ? 3 : 4, rhythm, isApart, () => otherRhythm(random, rhythm, level));
+  const options = localRhythmChanges(rhythm, level);
+  if (!options.length) return null;
+  if (change === 'stretch') {
+    const isApart = (a, b) => rhythmDifference(a, b).ticks >= TICKS_PER_BEAT;
+    return collect(4, rhythm, isApart, () => pick(random, options).changed);
+  }
+  // Two separate changes, each made or not, give four rhythms.
+  const inOrder = shuffled(random, options);
+  for (const first of inOrder) {
+    for (const second of inOrder) {
+      if (first.bar > second.bar || (first.bar === second.bar && first.to >= second.from)) continue;
+      // The later stretch is already in, so the earlier one's cell numbers still hold.
+      const both = rewrite(second.changed, first);
+      if (isGoodRhythm(both)) return [rhythm, first.changed, second.changed, both];
+    }
+  }
+  return null;
 }
 
 /* ---- Putting a question together ---- */
@@ -247,24 +259,17 @@ const howMany = (changed, total) => (changed === total ? `All ${total} notes` : 
 export function describeDifferences(heard, choice) {
   const found = differences(heard, choice);
   if (!found.length) return 'This is what you heard.';
-  const sentences = [];
-  const pitched = found.filter(({ pitch }) => pitch);
-  if (pitched.length > 2) {
-    sentences.push(`${howMany(pitched.length, choice.pitches.length)} have a different pitch, starting with note ${pitched[0].note + 1}.`);
-  } else {
-    for (const { note, pitch } of pitched) {
-      sentences.push(
-        `Note ${note + 1} is ${pitchName(choice.pitches[note])}, ${pitch > 0 ? 'higher' : 'lower'} than the ${pitchName(heard.pitches[note])} you heard.`
-      );
-    }
-  }
-  const shifted = found.filter(({ ticks }) => ticks);
-  if (shifted.length > 2) {
-    sentences.push(`${howMany(shifted.length, choice.pitches.length)} come at a different time, starting with note ${shifted[0].note + 1}.`);
-  } else {
-    for (const { note, ticks } of shifted) {
-      sentences.push(`Note ${note + 1} comes ${beats(Math.abs(ticks))} ${ticks > 0 ? 'later' : 'earlier'} than you heard.`);
-    }
-  }
-  return sentences.join(' ');
+  const total = choice.pitches.length;
+  const describe = (changes, whatDiffers, describeOne) =>
+    changes.length > 2
+      ? [`${howMany(changes.length, total)} ${whatDiffers}, starting with note ${changes[0].note + 1}.`]
+      : changes.map(describeOne);
+  return [
+    ...describe(found.filter(({ pitch }) => pitch), 'have a different pitch', ({ note, pitch }) =>
+      `Note ${note + 1} is ${pitchName(choice.pitches[note])}, ${pitch > 0 ? 'higher' : 'lower'} than the ${pitchName(heard.pitches[note])} you heard.`
+    ),
+    ...describe(found.filter(({ ticks }) => ticks), 'come at a different time', ({ note, ticks }) =>
+      `Note ${note + 1} comes ${beats(Math.abs(ticks))} ${ticks > 0 ? 'later' : 'earlier'} than you heard.`
+    ),
+  ].join(' ');
 }

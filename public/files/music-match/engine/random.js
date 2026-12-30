@@ -27,7 +27,7 @@ export function pickWeighted(random, items, weightOf) {
 export function shuffled(random, items) {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
+    const j = between(random, 0, i);
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
