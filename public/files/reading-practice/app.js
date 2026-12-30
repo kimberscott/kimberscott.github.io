@@ -1,7 +1,7 @@
 import { drawWord } from './notation.js';
 import { countSound, namesFor, parseSentence, sentenceProblems, wordFacts, wordProblems } from './rules.js';
 import { DEFAULT_NAME, SENTENCES } from './sentences.js';
-import { EXCEPTIONS, SOUNDS } from './sounds.js';
+import { EXCEPTIONS, KNOWN_AT_START, SOUNDS, soundKey } from './sounds.js';
 import { WORDS } from './words.js';
 
 const STORAGE_KEY = 'reading-practice';
@@ -13,8 +13,8 @@ const capitalize = (name) => name.replace(/(^|[ -])(\p{L})/gu, (_, before, lette
 // ---- Settings ----
 
 const defaults = () => ({
-  order: SOUNDS.map((s) => s.sound),
-  known: SOUNDS.map((s) => s.sound),
+  order: SOUNDS.map(soundKey),
+  known: SOUNDS.slice(0, KNOWN_AT_START).map(soundKey),
   exceptions: Object.keys(EXCEPTIONS).filter((word) => EXCEPTIONS[word].on),
   names: [],
   skip: [],
@@ -40,9 +40,11 @@ function load() {
     if (saved && typeof saved[key] === typeof settings[key]) settings[key] = saved[key];
   }
   // Fit the saved order to the current sound list, adding new sounds last.
-  const all = SOUNDS.map((s) => s.sound);
+  const all = SOUNDS.map(soundKey);
   settings.order = [...new Set([...settings.order, ...all])].filter((s) => all.includes(s));
-  settings.known = settings.known.filter((s) => all.includes(s));
+  const known = settings.known.filter((s) => all.includes(s));
+  // An empty list is a choice; a list of nothing but unknown sounds is not.
+  settings.known = known.length || !settings.known.length ? known : defaults().known;
   settings.names = settings.names.map(capitalize);
   return settings;
 }
@@ -54,7 +56,8 @@ function save() {
 }
 
 let settings = load();
-const soundFor = (sound) => SOUNDS.find((s) => s.sound === sound);
+const soundFor = (key) => SOUNDS.find((s) => soundKey(s) === key);
+const optionFor = (key) => new Option(`${soundFor(key).label} (${soundFor(key).example})`, key);
 const can = () => ({
   ...settings,
   known: new Set(settings.known),
@@ -113,7 +116,7 @@ function refresh() {
     words = words.filter((word) => !isQuick(word) || quickLeft-- > 0);
   }
   const pool = featuredFirst(okWords.filter((word) => !words.includes(word)),
-    (word) => Number(wordFacts(WORDS[word]).sounds.has(settings.feature)));
+    (word) => Number(wordFacts(WORDS[word]).keys.has(settings.feature)));
   for (const word of pool) {
     if (words.length >= settings.wordCount) break;
     if (isQuick(word) && quickLeft-- <= 0) continue;
@@ -257,7 +260,7 @@ function showSounds() {
 
   $('#through').replaceChildren(
     new Option('choose…', ''),
-    ...settings.order.map((sound) => new Option(soundFor(sound).label, sound)),
+    ...settings.order.map(optionFor),
   );
 
   showFeature();
@@ -279,13 +282,14 @@ function showFeature() {
   if (!known.includes(settings.feature)) settings.feature = '';
   $('#feature').replaceChildren(
     new Option('None', ''),
-    ...known.map((sound) => new Option(soundFor(sound).label, sound)),
+    ...known.map(optionFor),
   );
   $('#feature').value = settings.feature;
 }
 
 function soundsChanged() {
   showFeature();
+  showExceptions();
   save();
   refresh();
 }
@@ -328,9 +332,10 @@ function addName() {
 }
 
 function addSkips() {
-  const typed = $('#skip').value.toLowerCase().split(/[^a-z]+/).filter(Boolean);
-  const unknown = typed.filter((word) => !Object.hasOwn(WORDS, word));
-  settings.skip = [...new Set([...settings.skip, ...typed.filter((word) => Object.hasOwn(WORDS, word))])];
+  const typed = $('#skip').value.split(/[^a-z]+/i).filter(Boolean);
+  const inList = (word) => Object.keys(WORDS).find((w) => w.toLowerCase() === word.toLowerCase());
+  const unknown = typed.filter((word) => !inList(word));
+  settings.skip = [...new Set([...settings.skip, ...typed.map(inList).filter(Boolean)])];
   $('#skip').value = '';
   $('#skip').focus();
   save();
@@ -347,10 +352,11 @@ function onEnter(input, action) {
   });
 }
 
-function showSettings() {
-  showSounds();
-  showLists();
-  $('#exceptions').replaceChildren(...Object.keys(EXCEPTIONS).map((word) => {
+// Offers only exceptions whose other sounds are ticked.
+function showExceptions() {
+  const ticked = { ...can(), exceptions: new Set(Object.keys(EXCEPTIONS)), skip: [], quick: 'yes' };
+  const needsMet = (word) => !wordProblems(word, WORDS[word], ticked).length;
+  $('#exceptions').replaceChildren(...Object.keys(EXCEPTIONS).filter(needsMet).map((word) => {
     const box = element('input', {
       type: 'checkbox',
       checked: settings.exceptions.includes(word),
@@ -363,6 +369,12 @@ function showSettings() {
     });
     return element('label', {}, box, word);
   }));
+}
+
+function showSettings() {
+  showSounds();
+  showLists();
+  showExceptions();
   for (const input of document.querySelectorAll('[data-setting]')) {
     const value = settings[input.dataset.setting];
     if (input.type === 'checkbox') input.checked = value;
@@ -388,7 +400,6 @@ function settingChanged({ target: input }) {
   else refresh();
 }
 
-$('#quick-list').textContent = SOUNDS.filter((s) => s.quick).map((s) => s.label).join(', ');
 $('#settings').addEventListener('change', settingChanged);
 $('#settings').addEventListener('submit', (event) => event.preventDefault());
 $('#through').addEventListener('change', ({ target }) => {

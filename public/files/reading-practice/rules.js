@@ -1,7 +1,7 @@
-import { EXCEPTIONS, SOUNDS, UNTAUGHT_VOWELS } from './sounds.js';
+import { EXCEPTIONS, SOUNDS, soundKey, UNTAUGHT_VOWELS } from './sounds.js';
 
 // Decides which words and sentences suit a child, given the child's `can`:
-//   known       Set of taught sound names, such as 'm' or 'ee'
+//   known       Set of the soundKeys the child has been taught
 //   exceptions  Set of ticked exception words
 //   names       array of names known by sight
 //   skip        array of words to leave out
@@ -12,6 +12,8 @@ import { EXCEPTIONS, SOUNDS, UNTAUGHT_VOWELS } from './sounds.js';
 const taught = (sounds, [letters, sound]) =>
   sounds.find((s) => s.letters === letters && s.sound === sound);
 
+// A blend is two or more consonant sounds together at the start or end of a
+// word. Those in the middle, as in "sister", split between syllables.
 export function wordFacts(units, sounds = SOUNDS) {
   const vowels = new Set([...UNTAUGHT_VOWELS, ...sounds.filter((s) => s.vowel).map((s) => s.sound)]);
   const said = units.filter(([, sound]) => sound);
@@ -20,7 +22,7 @@ export function wordFacts(units, sounds = SOUNDS) {
     blendStart: isVowel.indexOf(true) > 1,
     blendEnd: said.length - 1 - isVowel.lastIndexOf(true) > 1,
     quickStart: Boolean(taught(sounds, said[0])?.quick),
-    sounds: new Set(said.map(([, sound]) => sound)),
+    keys: new Set(said.map(([letters, sound]) => soundKey({ letters, sound }))),
   };
 }
 
@@ -29,19 +31,20 @@ export function wordProblems(word, units, can, sounds = SOUNDS) {
   if (!units) return [`"${word}" is not in the word list`];
   const problems = [];
   if (can.skip.includes(word)) problems.push('is on the skip list');
-  // Ticking an exception excuses only its odd sounds: "the" still needs th.
+  // Ticking an exception excuses its odd sounds and blends, but not its other
+  // sounds: "the" still needs th.
   const excused = word in EXCEPTIONS && can.exceptions.has(word);
   for (const unit of units) {
     const [letters, sound] = unit;
     if (sound === null) continue;
     const match = taught(sounds, unit);
-    if (match ? !can.known.has(sound) : !excused) {
+    if (match ? !can.known.has(soundKey(match)) : !excused) {
       problems.push(`${letters} says "${sound}", which is not a known sound`);
     }
   }
   const facts = wordFacts(units, sounds);
-  if (facts.blendStart && !can.blendStart) problems.push('starts with a blend');
-  if (facts.blendEnd && !can.blendEnd) problems.push('ends with a blend');
+  if (facts.blendStart && !can.blendStart && !excused) problems.push('starts with a blend');
+  if (facts.blendEnd && !can.blendEnd && !excused) problems.push('ends with a blend');
   if (facts.quickStart && can.quick === 'no') problems.push('starts with a quick sound');
   return problems;
 }
@@ -81,7 +84,7 @@ export function sentenceProblems(text, can, words, defaultName, sounds = SOUNDS)
 }
 
 // How many words in the sentence use the sound.
-export function countSound(text, sound, words) {
+export function countSound(text, key, words) {
   return parseSentence(text)
-    .filter(({ word }) => words[word]?.some(([, s]) => s === sound)).length;
+    .filter(({ word }) => words[word] && wordFacts(words[word]).keys.has(key)).length;
 }

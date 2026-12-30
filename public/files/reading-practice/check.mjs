@@ -3,14 +3,16 @@
 //   node public/files/reading-practice/check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { countSound, namesFor, parseSentence, sentenceProblems, wordFacts, wordProblems } from './rules.js';
+import { namesFor, parseSentence, sentenceProblems, wordFacts, wordProblems } from './rules.js';
 import { DEFAULT_NAME, SENTENCES } from './sentences.js';
-import { EXCEPTIONS, SOUNDS, UNTAUGHT_VOWELS } from './sounds.js';
+import { EXCEPTIONS, KNOWN_AT_START, SOUNDS, soundKey, UNTAUGHT_VOWELS } from './sounds.js';
 import { WORDS } from './words.js';
 
+const upTo = (count) => new Set(SOUNDS.slice(0, count).map(soundKey));
+const standardExceptions = new Set(Object.keys(EXCEPTIONS).filter((word) => EXCEPTIONS[word].on));
 const can = (changes = {}) => ({
-  known: new Set(SOUNDS.map((s) => s.sound)),
-  exceptions: new Set(['the', 'is']),
+  known: upTo(KNOWN_AT_START),
+  exceptions: standardExceptions,
   names: [],
   skip: [],
   blendStart: false,
@@ -32,22 +34,23 @@ for (const text of ['sam is sad.', 'the cat is mad at me.', 'did sam eat?', 'dad
 }
 
 // Words are judged by sound, even when every letter has been taught.
-const extra = [...SOUNDS, { letters: 'h', sound: 'h' }, { letters: 'n', sound: 'n' }];
-const extraCan = can({ known: new Set(extra.map((s) => s.sound)) });
+const everything = can({ known: upTo(SOUNDS.length) });
 const tricky = {
   has: [['h', 'h'], ['a', 'a'], ['s', 'z']],
   thin: [['th', 'th (thin)'], ['i', 'i'], ['n', 'n']],
-  red: [['r', 'r'], ['e', 'e (red)'], ['d', 'd']],
-  hat: [['h', 'h'], ['a', 'a'], ['t', 't']],
+  red: [['r', 'r'], ['e', 'e'], ['d', 'd']],
 };
-for (const word of ['has', 'thin', 'red']) assert.ok(!wordFits(word, extraCan, tricky[word], extra), word);
-assert.ok(wordFits('hat', extraCan, tricky.hat, extra));
+for (const word of ['has', 'thin']) assert.ok(!wordFits(word, everything, tricky[word]), word);
+assert.ok(!wordFits('red', can(), tricky.red), 'knowing long e is not knowing short e');
+assert.ok(wordFits('red', everything, tricky.red));
 
 // Exceptions
 assert.ok(wordFits('the') && wordFits('is') && !wordFits('a'));
 assert.ok(wordFits('a', can({ exceptions: new Set(['a']) })));
 assert.ok(!wordFits('the', can({ exceptions: new Set() })));
-assert.ok(!wordFits('the', can({ known: new Set(['m']) })), '"the" still needs th');
+assert.ok(!wordFits('the', can({ known: new Set(['m=m']) })), '"the" still needs th');
+
+assert.ok(wordFits('and', can({ known: upTo(12) })) && !wordFits('sand', can({ known: upTo(12) })), 'ticking excuses the blend');
 
 // Blends, silent letters and quick starts
 assert.ok(wordFits('sick') && wordFits('meat') && wordFits('see'));
@@ -61,7 +64,7 @@ assert.ok(fits('the cat is mad at me.', can({ quick: 'fewer' })) && !fits('did t
 assert.ok(!fits('dad, meet the rat.', can({ commas: false })));
 assert.ok(!fits('did sam eat?', can({ questions: false })));
 assert.ok(fits('sam is sad.', can({ length: 3 })) && !fits('sam is sad.', can({ length: 2 })));
-const noM = new Set(['s', 'a', 'd', 'i']);
+const noM = new Set(['s=s', 'a=a', 'd=d', 'i=i']);
 assert.ok(!fits('{name} is sad.', can({ known: noM })));
 assert.ok(fits('{name} is sad.', can({ known: noM, names: ['zoë'] })), 'names skip the sound rules');
 assert.deepEqual(namesFor(can({ names: ['zoë'] }), WORDS, DEFAULT_NAME), ['zoë', 'sam']);
@@ -74,82 +77,72 @@ assert.ok(!fits('is that meat?', can({ skip: ['meat'] })));
 assert.deepEqual(namesFor(can({ skip: ['sam'] }), WORDS, DEFAULT_NAME), []);
 
 // Adding a sound needs only new data.
-const withO = [...SOUNDS, { letters: 'o', sound: 'o', vowel: true }];
-const mom = [['m', 'm'], ['o', 'o'], ['m', 'm']];
-assert.ok(!wordFits('mom', can(), mom, withO));
-assert.ok(wordFits('mom', can({ known: new Set(withO.map((s) => s.sound)) }), mom, withO));
+const more = [...SOUNDS, { letters: 'ph', sound: 'f' }];
+const graph = [['g', 'g'], ['r', 'r'], ['a', 'a'], ['ph', 'f']];
+const blends = { blendStart: true, blendEnd: true };
+assert.ok(!wordFits('graph', { ...everything, ...blends }, graph, more));
+assert.ok(wordFits('graph', can({ known: new Set(more.map(soundKey)), ...blends }), graph, more));
 
 // The word list
-const names = new Set([...SOUNDS.map((s) => s.sound), ...UNTAUGHT_VOWELS, 'z']);
+assert.equal(new Set(SOUNDS.map(soundKey)).size, SOUNDS.length, 'no repeated sounds');
+const keys = new Set(SOUNDS.map(soundKey));
 const vowels = new Set([...SOUNDS.filter((s) => s.vowel).map((s) => s.sound), ...UNTAUGHT_VOWELS]);
 for (const [word, units] of Object.entries(WORDS)) {
   assert.equal(units.map(([letters]) => letters).join(''), word);
-  for (const [, sound] of units) assert.ok(sound === null || names.has(sound), `${word}: unknown sound ${sound}`);
-  assert.equal(units.filter(([, sound]) => vowels.has(sound)).length, 1, `${word}: one syllable`);
+  assert.ok(units.some(([, sound]) => vowels.has(sound)), `${word}: has a vowel`);
+  if (word in EXCEPTIONS) continue;
+  for (const [letters, sound] of units) assert.ok(sound === null || keys.has(soundKey({ letters, sound })), `${word}: ${letters} as ${sound}`);
 }
 
-// The sentence bank: everything fits a child who knows it all, and each
-// setting that is off keeps out exactly what it should.
-const all = can({ blendStart: true, blendEnd: true, exceptions: new Set(Object.keys(EXCEPTIONS)) });
+// The sentence bank: everything fits a child who knows it all.
+const all = can({ known: upTo(SOUNDS.length), ...blends, exceptions: new Set(Object.keys(EXCEPTIONS)) });
 assert.equal(new Set(SENTENCES).size, SENTENCES.length, 'no repeats');
 for (const text of SENTENCES) {
   assert.deepEqual(sentenceProblems(text, all, WORDS, DEFAULT_NAME), [], text);
   assert.match(text, /^[^.?]+[.?]$/);
 }
+
+// Which sound, counting from 0, a word or sentence has to wait for.
+const stage = (test) => SOUNDS.findIndex((_, i) => test({ ...all, known: upTo(i + 1) }));
+const wordStage = (word) => stage((child) => wordFits(word, child));
+const sentenceStage = (text) => stage((child) => fits(text, child));
 const standard = SENTENCES.filter((text) => fits(text));
 assert.ok(standard.length >= 40, `${standard.length} standard sentences`);
-const listed = (text) => parseSentence(text).map(({ word }) => word).filter((w) => w !== '{name}');
-for (const text of standard) {
-  for (const word of listed(text)) {
-    assert.ok(!wordFacts(WORDS[word]).blendStart && !wordFacts(WORDS[word]).blendEnd && word !== 'a', text);
-  }
-}
+const used = (text) => parseSentence(text).map(({ word }) => word).filter((w) => w !== '{name}');
+const hasBlend = (word) => !(word in EXCEPTIONS) && (wordFacts(WORDS[word]).blendStart || wordFacts(WORDS[word]).blendEnd);
 
 // ---- REVIEW.md ----
 
-const withA = SENTENCES.filter((text) => listed(text).includes('a') && fits(text, can({ exceptions: all.exceptions })));
-const blended = SENTENCES.filter((text) => !standard.includes(text) && !withA.includes(text));
-const plainWords = Object.keys(WORDS).filter((word) => wordFits(word));
-const blendWords = Object.keys(WORDS).filter((word) => !(word in EXCEPTIONS) && !wordFits(word));
-const show = (word) => {
-  const silent = WORDS[word].filter(([, sound]) => sound === null).map(([letters]) => letters);
-  return `- [ ] ${word === DEFAULT_NAME ? 'Sam' : word}${silent.length ? ` (silent ${silent.join(', ')})` : ''}`;
+// What has to be turned on, besides sounds, to see these words.
+const needs = (words) => {
+  const notes = [...new Set(words.filter((w) => w in EXCEPTIONS && !EXCEPTIONS[w].on))].map((w) => `"${w}"`);
+  if (words.some(hasBlend)) notes.push('blends');
+  return notes.length ? ` _(needs ${notes.join(', ')})_` : '';
 };
-const list = (sentences) => sentences.map((text) => `- [ ] ${text.replace('{name}', '**Sam**')}`).join('\n');
+const wordLine = (word) => (word === DEFAULT_NAME ? 'Sam' : word);
+const section = (title, from, to) => {
+  const inStage = (n) => n >= from && n <= to;
+  const words = Object.keys(WORDS).filter((w) => !(w in EXCEPTIONS) && inStage(wordStage(w)));
+  const sentences = SENTENCES.filter((text) => inStage(sentenceStage(text)));
+  const plainOnes = sentences.filter((text) => !needs(used(text)));
+  if (to >= KNOWN_AT_START) assert.ok(words.length && plainOnes.length >= (SOUNDS[to].letters === 'I' ? 1 : 3), `${title}: enough to read`);
+  const easy = words.filter((w) => !hasBlend(w)).map(wordLine).join(', ');
+  const blended = words.filter(hasBlend).join(', ');
+  return `## ${title}
+
+Words: ${easy || 'none'}${blended ? `\n\nWith blends on: ${blended}` : ''}
+
+${sentences.map((text) => `- [ ] ${text.replace('{name}', '**Sam**')}${needs(used(text))}`).join('\n')}
+`;
+};
 const label = ({ label, example }) => `${label} (${example})`;
 
 writeFileSync(new URL('REVIEW.md', import.meta.url), `# Words and sentences to review
 
 Written by \`check.mjs\` from \`words.js\` and \`sentences.js\`. To remove or change something, edit those files and run it again. **Sam** is swapped for any names the user adds.
 
-Sounds: ${SOUNDS.map(label).join(', ')}.
+${Object.keys(WORDS).length} words and ${SENTENCES.length} sentences, grouped by the newest sound a child needs to read them. Words that break the rules, ticked separately: ${Object.keys(EXCEPTIONS).map((w) => w + (EXCEPTIONS[w].on ? ' (ticked at the start)' : '')).join(', ')}.
 
-## Sentences: starting settings (${standard.length})
-
-${list(standard)}
-
-## Sentences: only when "a" is ticked (${withA.length})
-
-${list(withA)}
-
-## Sentences: only when blends are on (${blended.length})
-
-${list(blended)}
-
-## Words: starting settings (${plainWords.filter((w) => !(w in EXCEPTIONS)).length})
-
-${plainWords.filter((w) => !(w in EXCEPTIONS)).map(show).join('\n')}
-
-## Words: only when blends are on (${blendWords.length})
-
-${blendWords.map(show).join('\n')}
-
-## Words that break the rules, ticked separately
-
-${Object.keys(EXCEPTIONS).map((word) => `- [ ] ${word}${EXCEPTIONS[word].on ? '' : ' (not ticked at the start)'}`).join('\n')}
-
-## How many starting sentences use each sound
-
-${SOUNDS.map((s) => `- ${s.label}: ${standard.filter((text) => countSound(text, s.sound, WORDS)).length}`).join('\n')}
-`);
+${section(`Starting sounds: ${SOUNDS.slice(0, KNOWN_AT_START).map(label).join(', ')}`, 0, KNOWN_AT_START - 1)}
+${SOUNDS.slice(KNOWN_AT_START).map((s, i) => section(`Then ${label(s)}`, KNOWN_AT_START + i, KNOWN_AT_START + i)).join('\n')}`);
 console.log(`All checks passed: ${Object.keys(WORDS).length} words, ${SENTENCES.length} sentences. Wrote REVIEW.md.`);

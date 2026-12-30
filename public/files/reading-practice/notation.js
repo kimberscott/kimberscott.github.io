@@ -16,10 +16,11 @@ const LETTERS = {
   f: [62, 'M62 -194C38 -204 22 -188 22 -160V0M0 -100H56'],
   g: [100, `${RING}M100 -100V12A48 42 0 0 1 8 32`],
   h: [80, 'M0 -200V0M0 -55A40 45 0 0 1 80 -55V0'],
-  i: [0, 'M0 -100V0M0 -143h.1'],
+  i: [14, 'M7 -100V0M7 -143h.1'],
+  ı: [48, 'M24 -100V0'], // under a line, i loses its dot
   j: [28, 'M28 -100V22Q28 54 0 52M28 -143h.1'],
   k: [70, 'M0 -200V0M64 -100L0 -40M24 -62L70 0'],
-  l: [0, 'M0 -200V0'],
+  l: [14, 'M7 -200V0'],
   m: [132, 'M0 -100V0M0 -60A33 40 0 0 1 66 -60V0M66 -60A33 40 0 0 1 132 -60V0'],
   n: [80, 'M0 -100V0M0 -55A40 45 0 0 1 80 -55V0'],
   o: [100, RING],
@@ -60,8 +61,14 @@ const LETTERS = {
   X: [116, 'M0 -200L116 0M116 -200L0 0'],
   Y: [112, 'M0 -200L56 -104L112 -200M56 -104V0'],
   Z: [112, 'M0 -200H112L0 0H112'],
-  // Joined: the bar of the t runs into the h.
+  // Joined letters, each pair sharing a stroke
   th: [142, 'M26 -160V0M0 -100H62M62 -200V0M62 -55A40 45 0 0 1 142 -55V0'],
+  sh: [166, 'M67 -85C55 -103 8 -105 8 -75C8 -44 72 -58 72 -27C72 7 14 6 2 -17M67 -85L86 -94M86 -200V0M86 -55A40 45 0 0 1 166 -55V0'],
+  ch: [184, 'M85 -85A50 50 0 1 0 85 -15L104 -24M104 -200V0M104 -55A40 45 0 0 1 184 -55V0'],
+  wh: [204, 'M0 -100L31 0L62 -100L93 0L124 -100M124 -200V0M124 -55A40 45 0 0 1 204 -55V0'],
+  qu: [204, `${RING}M100 55V-100H124V-45A40 45 0 0 0 204 -45M204 -100V0`],
+  er: [176, 'M0 -50H100A50 50 0 1 0 85 -15L122 -32M122 -100V0M122 -55C126 -88 150 -106 176 -95'],
+  oo: [188, `${RING}M88 -50a50 50 0 1 1 100 0a50 50 0 1 1 -100 0`],
   "'": [0, 'M0 -195V-155'],
   '-': [44, 'M0 -50H44'],
   ' ': [40, ''],
@@ -72,11 +79,13 @@ const MARKS = {
   '?': [88, 'M14 -160C14 -212 88 -212 88 -160C88 -118 50 -116 50 -60M50 -4h.1'],
 };
 
-const GAP = 32; // between letters
+const GAP = 32; // between sounds
+const TIGHT = 24; // between the letters of one sound
 const PEN = 14;
 const TOP = -215;
-const ARROW_Y = 85;
-const BOTTOM = 112;
+const ARROW_Y = 72;
+const DOT_Y = 100;
+const BOTTOM = 116;
 const SMALL = 0.58; // silent letters
 
 let measure;
@@ -91,38 +100,43 @@ const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)
 // `units` is a word's [letters, sound] pairs, or null for a name, which gets
 // an arrow without dots. If `word` starts with a capital, so does the drawing.
 export function drawWord(word, units, mark = '') {
-  const parts = units ?? [...word].map((char) => [char, undefined]);
+  const pairs = units ?? [...word].map((char) => [char, undefined]);
   const overline = EXCEPTIONS[units && word]?.line;
-  const lastSound = parts.findLastIndex(([, sound]) => sound);
+  const lastSound = pairs.findLastIndex(([, sound]) => sound);
+  // A repeated letter is drawn like the one before, not as a silent letter.
+  const parts = pairs.map(([text, sound], i) =>
+    (sound === null && pairs[i - 1]?.[0] === text ? [text, pairs[i - 1][1]] : [text, sound]));
   let letters = '';
   let dots = '';
   let x = 0;
   const capital = word[0] !== word[0].toLowerCase();
   parts.forEach(([text, sound], i) => {
-    const drawn = capital && i === 0 ? text.toUpperCase() : text;
+    const taught = SOUNDS.find((s) => s.letters === text && s.sound === sound);
+    let drawn = capital && i === 0 ? text.toUpperCase() : text;
+    if (taught?.line) drawn = drawn.replace('i', 'ı');
     const scale = sound === null ? SMALL : 1;
     const start = x;
     for (const glyph of drawn in LETTERS ? [drawn] : drawn) {
       if (glyph in LETTERS) {
         const [width, path] = LETTERS[glyph];
         letters += `<path d="${path}" transform="translate(${x} 0) scale(${scale})" stroke-width="${scale === 1 ? PEN : 11 / scale}"/>`;
-        x += width * scale + GAP;
+        x += width * scale + TIGHT;
       } else {
         const width = otherLetter(glyph);
         letters += `<text x="${x}" y="0" font-size="185" font-family="sans-serif">${escapeHtml(glyph)}</text>`;
-        x += width + GAP;
+        x += width + TIGHT;
       }
     }
-    const end = x - GAP;
+    const end = x - TIGHT;
+    x = end + GAP;
     const middle = (start + end) / 2;
-    const taught = SOUNDS.find((s) => s.letters === text && s.sound === sound);
     if (taught?.line || i === overline) {
       letters += `<path d="M${start + 8} -130H${end - 8}" stroke-width="${PEN - 2}"/>`;
     }
     if (sound) {
       dots += taught?.quick && i < lastSound
-        ? `<path class="solid" d="M${middle - 11} ${ARROW_Y - 15}L${middle + 15} ${ARROW_Y}L${middle - 11} ${ARROW_Y + 15}Z"/>`
-        : `<circle class="solid" cx="${middle}" cy="${ARROW_Y}" r="9"/>`;
+        ? `<path class="solid" d="M${middle - 11} ${DOT_Y - 13}L${middle + 15} ${DOT_Y}L${middle - 11} ${DOT_Y + 13}Z"/>`
+        : `<circle class="solid" cx="${middle}" cy="${DOT_Y}" r="9"/>`;
     }
   });
   const end = x - GAP;

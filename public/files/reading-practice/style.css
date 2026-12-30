@@ -61,6 +61,7 @@ fieldset label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.
 small { color: var(--muted); font-size: 0.875rem; }
 
 #sounds { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+#sounds label { min-height: 1.85rem; }
 #sounds.editing { grid-template-columns: 1fr; }
 #sounds li { display: flex; align-items: center; gap: 0.3rem; }
 #sounds label { flex: 1; }
