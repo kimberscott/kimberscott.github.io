@@ -9,3 +9,6 @@ vendor
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
+
+# Local Claude Code dev server config
+.claude/launch.json
