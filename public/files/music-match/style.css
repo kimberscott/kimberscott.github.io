@@ -1,0 +1,133 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #17151c);
+  --card: light-dark(#ffffff, #1f1c27);
+  --text: light-dark(#24202c, #e9e6ef);
+  --muted: light-dark(#645d70, #aaa3b8);
+  --line: light-dark(#d9d5e0, #3c3748);
+  --control: light-dark(#8a8397, #7b7489);
+  --staff: light-dark(#8d8797, #7d778b);
+  --purple: light-dark(#62309b, #bd9bee);
+  --on-purple: light-dark(#ffffff, #17151c);
+  --right: light-dark(#1b6e3c, #7fd49b);
+  --right-tint: light-dark(#e3f5e9, #1b3626);
+  --wrong: light-dark(#a8420c, #ffa366);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { font: 100%/1.5 system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 56rem; margin: 0 auto; padding: 1rem 0.75rem 2rem; }
+h1 { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.2; }
+
+/* Notation */
+.notation { display: block; width: 100%; height: auto; color: var(--text); fill: currentColor; overflow: visible; }
+.notation .line { stroke: var(--staff); stroke-width: 1; }
+.notation .ledger { stroke: currentColor; stroke-width: 1.2; }
+.notation .bar { stroke: currentColor; stroke-width: 1.4; }
+.notation .end-bar { stroke: currentColor; stroke-width: 4; }
+.notation .stem { stroke: currentColor; stroke-width: 1.3; fill: none; }
+/* Only the player's own mistake is colored, so the right answer stands out most. */
+.notation .mark { fill: var(--muted); }
+.wrong .differs, .wrong .mark { color: var(--wrong); fill: currentColor; }
+.notation .sounding { color: var(--purple); fill: currentColor; }
+.notation .sounding .head { stroke: currentColor; stroke-width: 3; }
+
+/* Controls */
+button, select {
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--control);
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  touch-action: manipulation;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--purple); }
+button.main, #next { border-color: var(--purple); font-weight: 600; }
+button.main { min-width: 8.5rem; background: var(--purple); color: var(--on-purple); }
+:focus-visible { outline: 3px solid var(--purple); outline-offset: 2px; }
+
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; }
+.segments { display: flex; }
+.segments legend { float: left; margin-right: 0.75rem; line-height: 2.75rem; }
+.segments label { position: relative; flex: 0 1 6rem; margin-left: -1px; text-align: center; cursor: pointer; }
+.segments input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.segments span { display: block; padding: 0 0.5rem; border: 1px solid var(--control); line-height: calc(2.75rem - 2px); }
+.segments label:first-of-type span { border-radius: 0.5rem 0 0 0.5rem; }
+.segments label:last-of-type span { border-radius: 0 0.5rem 0.5rem 0; }
+.segments input:checked + span { border-color: var(--purple); background: var(--purple); color: var(--on-purple); font-weight: 600; }
+.segments input:focus-visible + span { outline: 3px solid var(--purple); outline-offset: 2px; }
+
+summary { padding: 0.6rem 0; cursor: pointer; }
+#level_note { color: var(--muted); }
+#level_note::before { content: '· '; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem 2rem; padding-bottom: 0.75rem; }
+.level { display: grid; grid-template-columns: 7rem auto 1fr; align-items: center; gap: 0 0.5rem; }
+.level p { grid-column: 1 / -1; margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.checks label { display: flex; gap: 0.6rem; align-items: center; min-height: 2.25rem; }
+.checks input { width: 1.2rem; height: 1.2rem; accent-color: var(--purple); flex: none; }
+
+.player { position: sticky; top: 0; z-index: 1; padding: 0.6rem 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.controls { display: flex; align-items: center; gap: 1rem; }
+#next { margin-left: auto; }
+#beats { display: flex; gap: 0.5rem; }
+#beats i { width: 0.8rem; height: 0.8rem; border: 1.5px solid var(--control); border-radius: 50%; }
+#beats i.on { border-color: var(--purple); background: var(--purple); }
+#message { margin: 0.4rem 0 0; }
+#message.right, #message.wrong { font-weight: 600; }
+#message.right { color: var(--right); }
+#message.wrong { color: var(--wrong); }
+
+/* Choices */
+#choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0.75rem 0; padding: 0; list-style: none; }
+#choices li { display: grid; min-width: 0; }
+.card {
+  position: relative;
+  width: 100%;
+  padding: 0.6rem 0.75rem 0.4rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+  text-align: left;
+}
+button.card { border-color: var(--control); }
+.card.right { border-color: var(--right); background: var(--right-tint); box-shadow: 0 0 0 2px var(--right); }
+.card.wrong { border-color: var(--wrong); }
+.badge {
+  position: absolute;
+  top: -0.75rem;
+  right: 0.75rem;
+  padding: 0.1rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--wrong);
+  color: var(--bg);
+  line-height: 1.5;
+}
+.right .badge { background: var(--right); }
+@media (prefers-reduced-motion: no-preference) {
+  .badge { animation: pop 0.25s ease-out; }
+  @keyframes pop { from { transform: scale(0.5); } 70% { transform: scale(1.12); } }
+}
+.number { display: block; color: var(--muted); font-size: 0.85rem; font-weight: 600; line-height: 1; }
+.review { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.3rem; }
+.review button { flex: none; min-width: 8.2rem; }
+.review p { margin: 0.2rem 0 0; font-size: 0.95rem; line-height: 1.35; }
+
+footer { color: var(--muted); font-size: 0.95rem; }
+footer p { margin: 0.4rem 0; }
+#score { color: var(--text); font-weight: 600; }
+kbd { padding: 0 0.35em; border: 1px solid var(--line); border-radius: 0.25rem; font: inherit; }
+
+@media (max-width: 44rem) {
+  #choices { grid-template-columns: 1fr; gap: 0.6rem; }
+  .card { padding-inline: 0.5rem; }
+  .segments { width: 100%; }
+  .segments label { flex: 1; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .keys { display: none; }
+}
