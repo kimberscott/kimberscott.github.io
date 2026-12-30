@@ -1,5 +1,5 @@
 ---
-title: The game of Set
+title: Trio game
 url: /files/set/setgame.html
 order: 1
 ---
