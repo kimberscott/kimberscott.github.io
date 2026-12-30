@@ -1,0 +1,61 @@
+// Loads recordings and turns them into playable sounds.
+import { makeLoop, makeQuick, makeWord } from './dsp.js';
+import { SOUNDS, WORDS } from './sounds.js';
+
+export const DEFAULTS = { loopMs: 1000, fadeMs: 200, push: true };
+const SETTINGS_KEY = 'sound-out-settings';
+// Without a limit, a poor connection would leave the page loading forever.
+const LOAD_LIMIT_MS = 30_000;
+
+export function loadSettings() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+export function saveSettings(settings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage can be blocked. The settings still apply until the page closes.
+  }
+}
+
+export function toBuffer(context, samples) {
+  const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+  buffer.copyToChannel(samples, 0);
+  return buffer;
+}
+
+export async function fetchSamples(context, url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_LIMIT_MS) });
+  if (!response.ok) throw new Error(`Could not load ${url}`);
+  return (await context.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
+}
+
+// Makes the playable form of a sound, or of a whole word.
+export function prepare(context, id, samples, loopMs) {
+  const rate = context.sampleRate;
+  const sound = SOUNDS[id];
+  let result;
+  if (!sound) result = makeWord(samples, rate);
+  else if (sound.quick) result = makeQuick(samples, rate);
+  else result = makeLoop(samples, rate, { loopMs, level: sound.level });
+  return { held: Boolean(sound && !sound.quick), buffer: toBuffer(context, result) };
+}
+
+// Returns the samples of every sound, and of every whole word as word-<word>.
+export async function loadSamples(context, onProgress) {
+  const ids = [...Object.keys(SOUNDS), ...Object.keys(WORDS).map((word) => `word-${word}`)];
+  let loaded = 0;
+  const entries = await Promise.all(
+    ids.map(async (id) => {
+      const samples = await fetchSamples(context, `sounds/${id}.m4a`);
+      onProgress(++loaded, ids.length);
+      return [id, samples];
+    }),
+  );
+  return Object.fromEntries(entries);
+}

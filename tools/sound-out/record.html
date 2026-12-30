@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Record sounds</title>
+    <link rel="stylesheet" href="record.css" />
+    <script type="module" src="record.js"></script>
+  </head>
+  <body>
+    <h1>Record the sounds</h1>
+    <p>
+      Use a quiet room and keep the same distance from the microphone. Press a Record button, wait
+      for “Now”, then make the sound. Recording stops by itself. “As used” plays the sound the way
+      the child will hear it. Choose the take you like best for each one.
+    </p>
+    <p>Recordings stay in a folder on this computer until you export them.</p>
+    <div id="status" role="status">
+      <p id="message">Ready</p>
+      <meter id="meter" min="0" max="1" high="0.95" value="0" aria-label="Microphone level"></meter>
+    </div>
+    <div id="prompts"></div>
+  </body>
+</html>

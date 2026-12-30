@@ -20,6 +20,7 @@ Before calling a change done, run `check` and `build`.
 - `src/content/teaching/`, `src/data/students.json`: the teaching page
 - `src/styles/global.css`: colors and shared styles, light and dark
 - `public/`: served as is, including standalone projects such as `public/files/set/`
+- `tools/sound-out/`: recording tools for `public/files/sound-out/`; not part of the site
 - `astro.config.mjs`: redirects from old URLs
 
 ## Conventions

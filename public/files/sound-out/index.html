@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sound it out</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="play.js"></script>
+</head>
+<body>
+  <nav id="words" aria-label="Words"></nav>
+  <main id="stage">
+    <div id="letters"></div>
+    <div id="track">
+      <div id="line"></div>
+      <div id="marks"></div>
+      <div id="ball" class="home" role="slider" tabindex="0" aria-label="Ball. Use the left and right arrow keys to move it, and Escape to let go." aria-valuemin="0"></div>
+    </div>
+  </main>
+  <footer>
+    <button id="whole" type="button">Say the whole word</button>
+    <details>
+      <summary>Settings</summary>
+      <label class="check">
+        <input id="push" type="checkbox">
+        Push the ball past quick sounds
+      </label>
+      <label>
+        Loop length <output id="loop-value"></output>
+        <input id="loop" type="range" min="100" max="2000" step="50">
+      </label>
+      <label>
+        Fade time <output id="fade-value"></output>
+        <input id="fade" type="range" min="10" max="500" step="10">
+      </label>
+      <button id="reset" type="button">Reset settings</button>
+    </details>
+  </footer>
+  <div id="cover">
+    <h1>Sound it out</h1>
+    <p>Pick up the ball and drag it along the arrow. Pause under a letter to hold its sound.</p>
+    <button id="start" type="button">Start</button>
+    <p id="start-message" role="status">Turn the sound up first.</p>
+  </div>
+</body>
+</html>
