@@ -32,6 +32,9 @@ const EXAMPLE_HYPERSET = [
 const board = document.querySelector('#board');
 const modes = document.querySelector('#modes');
 const goalText = document.querySelector('#goal');
+const progress = document.querySelector('#progress');
+const pips = document.querySelector('#pips');
+const picked = document.querySelector('#picked');
 const counts = {
   set: document.querySelector('#set_count'),
   hyperset: document.querySelector('#hyperset_count'),
@@ -42,6 +45,8 @@ const hintButton = document.querySelector('#hint');
 const dealButton = document.querySelector('#deal_more');
 const message = document.querySelector('#message');
 const explanation = document.querySelector('#explanation');
+const explainedPairs = document.querySelector('#pairs');
+const rules = document.querySelector('#rules');
 
 let mode = 'set';
 // Which of the mode's goals is current.
@@ -62,7 +67,8 @@ let note;
 let explained;
 let timeout;
 
-const currentGoal = () => MODES[mode][turn % MODES[mode].length];
+const goalAt = (turnNumber) => MODES[mode][turnNumber % MODES[mode].length];
+const currentGoal = () => goalAt(turn);
 
 function startGame() {
   clearTimeout(timeout);
@@ -98,7 +104,7 @@ function checkForEnd() {
   const possible = goals.findIndex((other) => findAnswer(slots, other));
   if (possible >= 0) {
     turn = possible;
-    return `There are no ${goal}s left, so look for a ${currentGoal()}.`;
+    return `No ${goal}s left, so find a ${currentGoal()}.`;
   }
   over = true;
   return `Game over: no ${goals.join('s or ')}s left!`;
@@ -204,17 +210,20 @@ function render() {
     (sameSlot?.matches('button') ? sameSlot : board.querySelector('button'))?.focus();
   }
 
-  setText(goalText, over ? 'Game over' : `Find a ${goal} (${GOALS[goal].size} cards)`);
-  goalText.classList.toggle('hyperset', !over && goal === 'hyperset');
-  setText(message, note);
-  explanation.replaceChildren(...(explained ? [renderHyperset(explained)] : []));
+  setText(goalText, over ? 'Game over' : `Find a ${goal}`);
+  renderProgress(GOALS[goal].size);
+  const nextGoal = goalAt(turn + 1);
+  setText(message, note || (nextGoal === goal ? '' : `Then a ${nextGoal}`));
+  message.classList.toggle('quiet', !note);
+  explanation.hidden = !explained;
+  explainedPairs.replaceChildren(...(explained ? [renderHyperset(explained)] : []));
 
   for (const [name, output] of Object.entries(counts)) {
-    setText(output, found[name]);
-    output.parentElement.hidden = !MODES[mode].includes(name) && found[name] === 0;
+    setText(output, countOf(found[name], name));
+    output.hidden = !MODES[mode].includes(name) && found[name] === 0;
   }
-  setText(hintCount, hints);
-  setText(missCount, misses);
+  setText(hintCount, countOf(hints, 'hint'));
+  setText(missCount, countOf(misses, 'miss', 'misses'));
 
   modes.disabled = paused;
   hintButton.disabled = paused || over;
@@ -222,9 +231,21 @@ function render() {
   dealButton.textContent = DEAL_LABELS[Math.min(CARDS_PER_DEAL, deck.length)];
 }
 
+function renderProgress(size) {
+  progress.hidden = over;
+  setText(picked, `${selected.size} of ${size} picked`);
+  pips.replaceChildren(
+    ...Array.from({ length: size }, (_, i) =>
+      Object.assign(document.createElement('span'), { className: i < selected.size ? 'filled' : '' })
+    )
+  );
+}
+
+const countOf = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
 /** Leaves unchanged text alone, so that screen readers don't announce it again. */
 function setText(element, text) {
-  if (element.textContent !== String(text)) element.textContent = text;
+  if (element.textContent !== text) element.textContent = text;
 }
 
 function renderSlot(card, index) {
@@ -288,6 +309,7 @@ function renderHyperset(cards) {
   return row;
 }
 
+document.querySelector('#how_to_play').addEventListener('click', () => rules.showModal());
 document.querySelector('#restart').addEventListener('click', startGame);
 hintButton.addEventListener('click', giveHint);
 dealButton.addEventListener('click', dealMore);
