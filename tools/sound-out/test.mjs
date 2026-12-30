@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { makeLoop, makeQuick, steadyPart } from '../../public/files/sound-out/dsp.js';
+import { neededRecordings } from '../../public/files/sound-out/library.js';
 import { SOUNDS, WORDS } from '../../public/files/sound-out/sounds.js';
-import { holdVowel } from './hold-vowel.mjs';
+import { holdVoice } from './hold.js';
 import { PLACEHOLDERS } from './placeholders.js';
 
 const HELD = Object.keys(PLACEHOLDERS).filter((id) => !SOUNDS[id].quick);
@@ -73,7 +74,7 @@ test('quick sounds are short and start and end at silence', () => {
 
 test('a vowel held from 50 ms of speech is steady and loops cleanly', () => {
   const rate = 48000;
-  const samples = holdVowel(PLACEHOLDERS.a(rate), rate, rate, rate * 1.05);
+  const samples = holdVoice(PLACEHOLDERS.a(rate), rate, rate, rate * 1.05);
   assert.equal(samples.length, rate * 4);
   const loudness = levels(samples, rate, rate * 0.5, rate * 3.5, rate * 0.05);
   assert.ok(Math.max(...loudness) - Math.min(...loudness) < 3, 'steady loudness');
@@ -90,12 +91,12 @@ test('the steady part leaves out the silence around a sound', () => {
   assert.ok(Math.max(...loudness) - Math.min(...loudness) < 3, 'no silence or fades');
 });
 
-test('every sound and word has a recording, and every word uses known sounds', () => {
-  const has = (id) =>
-    existsSync(new URL(`../../public/files/sound-out/sounds/${id}.m4a`, import.meta.url));
-  for (const id of Object.keys(SOUNDS)) assert.ok(has(id), id);
+test('every word uses known sounds, and has the recordings it needs', () => {
   for (const [word, parts] of Object.entries(WORDS)) {
-    assert.ok(has(`word-${word}`), word);
     for (const [, sound] of parts) assert.ok(sound === null || SOUNDS[sound], `${word}: ${sound}`);
+  }
+  for (const id of neededRecordings()) {
+    const file = new URL(`../../public/files/sound-out/sounds/${id}.m4a`, import.meta.url);
+    assert.ok(existsSync(file), id);
   }
 });

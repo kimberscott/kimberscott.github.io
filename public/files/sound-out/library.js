@@ -46,9 +46,19 @@ export function prepare(context, id, samples, loopMs) {
   return { held: Boolean(sound && !sound.quick), buffer: toBuffer(context, result) };
 }
 
-// Returns the samples of every sound, and of every whole word as word-<word>.
+// The recordings the words need: their sounds, and each whole word as
+// word-<word>. Sounds that no word uses may not be recorded yet.
+export function neededRecordings() {
+  const sounds = Object.values(WORDS)
+    .flatMap((parts) => parts.map(([, sound]) => sound))
+    .filter((sound) => sound !== null)
+    .flatMap((sound) => SOUNDS[sound].parts ?? sound);
+  return [...new Set(sounds), ...Object.keys(WORDS).map((word) => `word-${word}`)];
+}
+
+// Returns the samples of every recording the words need, by name.
 export async function loadSamples(context, onProgress) {
-  const ids = [...Object.keys(SOUNDS), ...Object.keys(WORDS).map((word) => `word-${word}`)];
+  const ids = neededRecordings();
   let loaded = 0;
   const entries = await Promise.all(
     ids.map(async (id) => {

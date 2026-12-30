@@ -1,19 +1,5 @@
-// Makes a long steady vowel from a short stretch of a recorded word, and adds
-// it to the recording page as an extra take.
-//
-//   node hold-vowel.mjs <word recording> <start ms> <end ms> <sound> <take> <label>
-//   node hold-vowel.mjs vowel-stretched-1 1250 2050 a 9 "Made from sad"
-//
-// It cuts the stretch into single voice cycles and lays them down again,
-// overlapped, at a steady pitch. Wandering back and forth through the cycles
-// keeps it from sounding like one tiny loop.
-//
-// Add --as-is at the end when the stretch is already long and steady (about a
-// second). It is then copied unchanged, which sounds more natural.
+// Makes a held sound from the steady stretch of a slowly said word.
 import { scaleToPeak, similarity } from '../../public/files/sound-out/dsp.js';
-import { MAX_TAKES, TAKES } from './prompts.js';
-import { labelTake, readTake, saveTake } from './recordings.mjs';
-import { decodeWav, encodeWav } from './wav.js';
 
 const SECONDS = 4;
 const PEAK = 0.4;
@@ -38,7 +24,11 @@ function cyclesIn(x, rate, from, to) {
   return cycles;
 }
 
-export function holdVowel(x, rate, from, to) {
+// Makes a long, even sound from a stretch of voice. It cuts the stretch into
+// single voice cycles and lays them down again, overlapped, at a steady pitch.
+// Wandering back and forth through the cycles keeps it from sounding like one
+// tiny loop.
+export function holdVoice(x, rate, from, to) {
   const cycles = cyclesIn(x, rate, from, to);
   if (cycles.length < 4) throw new Error('That stretch is too short');
   const grains = cycles.map(({ mark, period }) => {
@@ -70,23 +60,12 @@ export function holdVowel(x, rate, from, to) {
   return scaleToPeak(out, PEAK);
 }
 
-function copyStretch(x, rate, from, to) {
+// Copies a stretch unchanged, apart from its loudness and a short fade at each
+// end. This suits sounds made of noise, which have no voice cycles to lay down,
+// and sounds that change as they go.
+export function copyStretch(x, rate, from, to) {
   const ramp = rate * 0.02;
   return scaleToPeak(x.slice(from, to), PEAK).map(
     (v, i, part) => v * Math.min(1, i / ramp, (part.length - i) / ramp),
   );
-}
-
-if (import.meta.main) {
-  const [source, startMs, endMs, sound, take, label, mode] = process.argv.slice(2);
-  if (!(Number(take) > TAKES && Number(take) <= MAX_TAKES)) {
-    throw new Error(`The take must be ${TAKES + 1} to ${MAX_TAKES}, so no recording is replaced`);
-  }
-  const { samples: x, rate } = decodeWav(await readTake(source));
-  const ms = (value) => Math.round((Number(value) / 1000) * rate);
-  const make = mode === '--as-is' ? copyStretch : holdVowel;
-  const samples = make(x, rate, ms(startMs), ms(endMs));
-  await saveTake(sound, take, Buffer.from(encodeWav(samples, rate)));
-  await labelTake(sound, take, label);
-  console.log(`Added ${sound}-${take}`);
 }

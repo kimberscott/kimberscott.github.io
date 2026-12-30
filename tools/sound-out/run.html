@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Record sounds</title>
+    <link rel="stylesheet" href="record.css" />
+    <script type="module" src="run.js"></script>
+  </head>
+  <body class="run">
+    <nav>
+      <label>Record <select id="batch"></select></label>
+      <a id="compare" href="record.html">Compare takes</a>
+    </nav>
+    <main>
+      <p id="phase" role="status">Loading…</p>
+      <p id="text"></p>
+      <p id="example"></p>
+      <p id="hint"></p>
+      <div id="bar"><div></div></div>
+      <ul id="problems" role="alert"></ul>
+    </main>
+    <div id="controls">
+      <button type="button" id="go" class="main" disabled>Start</button>
+      <button type="button" id="redo" aria-keyshortcuts="R" disabled>Redo last (R)</button>
+      <button type="button" id="skip" aria-keyshortcuts="S" disabled>Skip (S)</button>
+      <button type="button" id="play" aria-keyshortcuts="L" disabled>Listen to last (L)</button>
+    </div>
+    <footer>
+      <label>Microphone <meter id="meter" min="0" max="1" high="0.95" value="0"></meter></label>
+      <progress id="progress" value="0" max="1" aria-label="Recorded so far"></progress>
+      <p id="count"></p>
+    </footer>
+  </body>
+</html>
