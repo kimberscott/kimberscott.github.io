@@ -236,10 +236,12 @@ function renderProgress(size) {
   setText(picked, `${selected.size} of ${size} picked`);
   pips.replaceChildren(
     ...Array.from({ length: size }, (_, i) =>
-      Object.assign(document.createElement('span'), { className: i < selected.size ? 'filled' : '' })
+      createElement('span', { className: i < selected.size ? 'filled' : '' })
     )
   );
 }
+
+const createElement = (tag, properties) => Object.assign(document.createElement(tag), properties);
 
 const countOf = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -249,11 +251,7 @@ function setText(element, text) {
 }
 
 function renderSlot(card, index) {
-  if (!card) {
-    const empty = document.createElement('div');
-    empty.className = 'empty';
-    return empty;
-  }
+  if (!card) return createElement('div', { className: 'empty' });
 
   const button = document.createElement('button');
   drawCard(button, card);
@@ -278,7 +276,7 @@ function drawCard(element, card) {
 }
 
 function describe({ number, color, texture, shape }) {
-  return `${number} ${texture} ${color} ${shape}${number > 1 ? 's' : ''}`;
+  return countOf(number, `${texture} ${color} ${shape}`);
 }
 
 /** Shows a hyperset as two pairs of cards pointing at the card that completes a set with each. */
@@ -286,19 +284,17 @@ function renderHyperset(cards) {
   const { pairs: [pair, otherPair], missing } = splitHyperset(cards);
 
   const drawStatic = (card) => {
-    const element = document.createElement('div');
-    element.role = 'img';
+    const element = createElement('div', { role: 'img' });
     drawCard(element, card);
     return element;
   };
-  const arrow = (text) =>
-    Object.assign(document.createElement('span'), { ariaHidden: 'true', textContent: text });
+  const arrow = (text) => createElement('span', { ariaHidden: 'true', textContent: text });
 
   const missingCard = drawStatic(missing);
   missingCard.classList.add('missing');
   missingCard.ariaLabel = `both pairs need ${describe(missing)}`;
 
-  const row = Object.assign(document.createElement('div'), {
+  const row = createElement('div', {
     className: 'hyperset-pairs',
     role: 'group',
     ariaLabel: 'Hyperset: two pairs that need the same third card',
