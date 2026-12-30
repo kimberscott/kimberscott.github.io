@@ -149,13 +149,15 @@ function choiceHtml(phrase, i) {
   }
   const heard = choices[answer];
   const isAnswer = i === answer;
-  const tag = isAnswer ? '✓' : i === picked ? '✗ Your pick.' : '';
+  const isPicked = i === picked;
+  const badge = isAnswer ? (isPicked ? '✓ Right!' : '✓ This is the one') : isPicked ? '✗ Your pick' : '';
   const marks = differences(heard, phrase).map(({ note }) => note);
-  return `<li><div class="card ${isAnswer ? 'right' : i === picked ? 'wrong' : ''}" data-choice="${i}">
+  return `<li><div class="card ${isAnswer ? 'right' : isPicked ? 'wrong' : ''}" data-choice="${i}">
+    ${badge && `<strong class="badge">${badge}</strong>`}
     ${number}${drawPhrase(phrase, { twoLines, marks })}
     <div class="review">
       <button type="button" data-hear="${i}" aria-describedby="about_${i}">Hear this one</button>
-      <p id="about_${i}">${tag ? `<strong>${tag}</strong> ` : ''}${describeDifferences(heard, phrase)}</p>
+      <p id="about_${i}">${describeDifferences(heard, phrase)}</p>
     </div></div></li>`;
 }
 
@@ -164,8 +166,17 @@ function showChoices() {
   $('score').textContent = score.total ? `${score.right} right out of ${score.total}` : '';
 }
 
+/** The player stays at the top of the screen. Scrolls up if it covers the top of a card, or its badge. */
+function uncover(card) {
+  const badgeRoom = 14;
+  const covered = document.querySelector('.player').getBoundingClientRect().bottom + badgeRoom - card.getBoundingClientRect().top;
+  if (covered > 0) scrollBy(0, -covered);
+}
+
 function choose(i) {
   stop();
+  const cardTop = () => document.querySelector(`[data-choice="${i}"]`).getBoundingClientRect().top;
+  const topBefore = cardTop();
   picked = i;
   const isRight = picked === question.answer;
   score.total += 1;
@@ -178,14 +189,14 @@ function choose(i) {
   showChoices();
   showPlaying();
   $('next').focus({ preventScroll: true });
+  // The cards above grow when they show their explanations. Keep the chosen one where the player is looking.
+  scrollBy(0, cardTop() - topBefore);
+  uncover(document.querySelector(`[data-choice="${i}"]`));
 }
 
 function next() {
   newQuestion();
-  // The player stays at the top of the screen, so make sure it isn't covering the first choice.
-  const playerBottom = document.querySelector('.player').getBoundingClientRect().bottom;
-  const hidden = playerBottom - $('choices').getBoundingClientRect().top;
-  if (hidden > 0) scrollBy(0, -hidden);
+  uncover($('choices').querySelector('.card'));
   $('listen').focus({ preventScroll: true });
   start('question');
 }
