@@ -13,9 +13,6 @@ const ROUNDS = [
   { differences: Infinity, table: 'hidden' },
 ];
 
-// How many clues each full board starts with. The player can ask for the rest one at a time.
-const BOARD_CLUES = [1, 0, 0];
-
 /** The steps for a deck, leaving out rounds with more differences than it has attributes. */
 export function planLessons({ deck, varying }) {
   const rounds = ROUNDS.map((round) => ({ ...round, differences: Math.min(round.differences, varying.length) }))
@@ -24,7 +21,6 @@ export function planLessons({ deck, varying }) {
   return [
     ...(deck.tip ? [{ kind: 'intro' }] : []),
     ...rounds.map((round) => ({ kind: 'round', ...round })),
-    ...BOARD_CLUES.map((clues) => ({ kind: 'board', clues })),
   ];
 }
 
@@ -51,45 +47,5 @@ export function dealRound(built, count, random = Math.random) {
   const others = shuffle(built.cards.filter((card) => card !== answer && !given.includes(card)), random);
   const isClose = (card) => differences([card, answer]).length <= 2;
   const wrong = [...others.filter(isClose), ...others.filter((card) => !isClose(card))];
-  return { given, answer, cards: shuffle([answer, ...wrong.slice(0, CHOICES - 1)], random), clues: [] };
+  return { given, answer, cards: shuffle([answer, ...wrong.slice(0, CHOICES - 1)], random) };
 }
-
-/**
- * Deals a board with an answer on it. `clues` are the positions of attributes that each rule out
- * more of the cards, until only the answer is left.
- */
-export function dealBoard(built, random = Math.random) {
-  const { varying, deck } = built;
-  const { given, answer } = pickGiven(built, random, (found) => found > 1)
-    ?? pickGiven(built, random, () => true);
-  const order = [...varying.keys()];
-  if (deck.clueOrder) {
-    order.sort((a, b) => deck.clueOrder.indexOf(varying[a].id) - deck.clueOrder.indexOf(varying[b].id));
-  }
-
-  // A card for each clue to rule out, if there is one, and then any cards.
-  const rest = shuffle(built.cards.filter((card) => card !== answer && !given.includes(card)), random);
-  const others = [];
-  order.forEach((position, i) => {
-    const card = rest.find((other) =>
-      !others.includes(other)
-      && other.code[position] !== answer.code[position]
-      && fitsClues(other, answer, order.slice(0, i)));
-    if (card) others.push(card);
-  });
-  const size = varying.length > 3 ? 12 : 9;
-  others.push(...rest.filter((card) => !others.includes(card))
-    .slice(0, Math.max(0, size - given.length - 1 - others.length)));
-
-  const clues = [];
-  let left = others;
-  for (const position of order) {
-    const next = left.filter((card) => card.code[position] === answer.code[position]);
-    if (next.length < left.length) clues.push(position);
-    left = next;
-  }
-  return { given, answer, cards: shuffle([...given, answer, ...others], random), clues };
-}
-
-export const fitsClues = (card, answer, clues) =>
-  clues.every((position) => card.code[position] === answer.code[position]);

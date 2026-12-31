@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { cleanChoices, fromQuery, toQuery } from '../../../public/files/set/deck.js';
 import { explainAnswer, explainMissing } from '../../../public/files/set/explain.js';
-import { dealBoard, dealRound, fitsClues, planLessons } from '../../../public/files/set/lessons.js';
+import { dealRound, planLessons } from '../../../public/files/set/lessons.js';
 import { createRound } from '../../../public/files/set/round.js';
 import { GOALS, countAnswers, findAnswer, missingCode } from '../../../public/files/set/rules.js';
 import { chooseBoard, draw } from '../../../public/files/set/stats.js';
@@ -115,9 +115,22 @@ function checkExplanation(built, { goal, cards }, isRight) {
   }
 }
 
+/** In guided mode, two cards are picked if there is an answer, and they always lead to one. */
+function checkOpening({ slots, goal, given, isGuided, note }) {
+  const hasAnswer = countAnswers(slots, goal) > 0;
+  assert.equal(given.length, isGuided && hasAnswer ? 2 : 0);
+  if (isGuided && !hasAnswer) assert.match(note, /Deal more cards/);
+  if (given.length) assert.ok(findAnswer(slots, goal, given));
+  if (given.length && goal === 'bridge') {
+    const third = missingCode(given.map((i) => slots[i])).join('');
+    assert.ok([...groups([...slots.keys()].filter((i) => !given.includes(i)), 2)]
+      .some((pair) => missingCode(pair.map((i) => slots[i])).join('') === third), 'not one of the pairs');
+  }
+}
+
 /** Plays to the end using only hints, dealing when a hint says to, with some wrong guesses. */
-export function playThrough(built, mode, boards, random) {
-  const round = createRound(built, { mode, boards, random });
+export function playThrough(built, goal, boards, isGuided, random) {
+  const round = createRound(built, { goal, boards, isGuided, random });
   assert.ok(round.isUntouched());
   let removed = 0;
   for (let steps = 0; !round.over; steps++) {
@@ -127,17 +140,23 @@ export function playThrough(built, mode, boards, random) {
     assert.equal(new Set(cards).size, cards.length, 'a card appears twice');
     assert.equal(cards.length + removed, built.cards.length, 'a card went missing');
 
-    const goal = round.goal();
     round.clearGuess();
+    checkOpening(round);
     if (random() < 0.2 && round.slots.length >= 4) {
-      const guess = draw([...round.slots.keys()], GOALS[goal].size, random);
+      const { given } = round;
+      const others = [...round.slots.keys()].filter((i) => !given.includes(i));
+      const guess = [...given, ...draw(others, GOALS[goal].size - given.length, random)];
       if (!GOALS[goal].isAnswer(guess.map((i) => round.slots[i]))) {
         assert.equal(guess.map(round.toggle).at(-1), 'miss');
+        assert.ok(guess.every((i) => round.selected.has(i)));
         checkExplanation(built, round.explained, false);
         round.clearGuess();
+        round.resume();
+        assert.deepEqual([...round.selected], given);
       }
     }
-    if (random() < 0.3 && round.slots.length) round.toggle(Math.floor(random() * round.slots.length));
+    // Hints should build on a card that is picked, or do without it. It mustn't complete a guess.
+    if (random() < 0.3 && round.slots.length && round.selected.size + 1 < GOALS[goal].size) round.toggle(Math.floor(random() * round.slots.length));
 
     round.giveHint();
     const { answer } = round.hint;
@@ -154,14 +173,14 @@ export function playThrough(built, mode, boards, random) {
     assert.ok(!round.isUntouched());
     removed += answer.length;
   }
-  for (const goal of built.modes[mode]) assert.equal(countAnswers(round.slots, goal), 0, 'ended too early');
+  assert.equal(countAnswers(round.slots, goal), 0, 'ended too early');
   return round;
 }
 
 export function checkGames(built, random, games) {
   const boards = Object.fromEntries(built.goals.map((goal) => [goal, chooseBoard(built.cards, goal, 100).size]));
-  for (const mode of Object.keys(built.modes)) {
-    for (let i = 0; i < games; i++) playThrough(built, mode, boards, random);
+  for (const goal of built.goals) {
+    for (let i = 0; i < games; i++) playThrough(built, goal, boards, i % 2 === 1, random);
   }
 }
 
@@ -170,28 +189,14 @@ export function checkTutorial(built, random, times) {
   const { size } = GOALS[built.goals[0]];
   for (const lesson of lessons.filter(({ kind }) => kind !== 'intro')) {
     for (let i = 0; i < times; i++) {
-      const isBoard = lesson.kind === 'board';
-      const { given, answer, cards, clues } = isBoard
-        ? dealBoard(built, random)
-        : dealRound(built, lesson.differences, random);
+      const { given, answer, cards } = dealRound(built, lesson.differences, random);
       assert.equal(new Set(cards).size, cards.length);
       assert.ok(cards.every((card) => card && !card.isMissing));
       assert.ok(cards.includes(answer) && !given.includes(answer));
       assert.equal(given.length, size - 1);
       assert.deepEqual(completions(built, given), [answer]);
-      if (!isBoard) {
-        assert.ok(cards.length === Math.min(4, built.cards.length - given.length) && !cards.some((card) => given.includes(card)));
-      } else {
-        // Each clue rules out something, and together they leave only the answer.
-        let left = cards.filter((card) => !given.includes(card));
-        for (let count = 1; count <= clues.length; count++) {
-          const next = left.filter((card) => fitsClues(card, answer, clues.slice(0, count)));
-          assert.ok(next.length < left.length, 'a clue is useless');
-          left = next;
-        }
-        assert.deepEqual(left, [answer]);
-        assert.ok(given.every((card) => cards.includes(card)));
-      }
+      assert.equal(cards.length, Math.min(4, built.cards.length - given.length));
+      assert.ok(!cards.some((card) => given.includes(card)));
       built.varying.forEach((attribute, position) => {
         const [reason, value, end] = explainMissing(built, position, given);
         const sentence = reason + value + end;

@@ -10,13 +10,11 @@ import { createRound } from './round.js';
 import { GOALS, findAnswer } from './rules.js';
 import { chooseBoard, seeded, shuffle } from './stats.js';
 import { Stopwatch } from './stopwatch.js';
-import { openTutorial, redrawTutorial } from './tutorial.js';
+import { onTutorialExit, openTutorial, redrawTutorial } from './tutorial.js';
 
 const TIMEOUT_MS = 2500;
 
-const MODE_NAMES = {
-  tutorial: 'Tutorial', trio: 'Trio', bridge: 'Bridge', quartet: 'Quartet', alternating: 'Alternate',
-};
+const MODE_NAMES = { trio: 'Trio', bridge: 'Bridge', quartet: 'Quartet' };
 
 // By the number of cards that would be dealt.
 const DEAL_LABELS = ['No more cards!', 'One more!', 'Two more!', 'Three more!'];
@@ -28,6 +26,8 @@ const play = document.querySelector('#play');
 const tutorial = document.querySelector('#tutorial');
 const board = document.querySelector('#board');
 const modes = document.querySelector('#modes');
+const howToPlayButton = document.querySelector('#how_to_play');
+const guidedToggle = document.querySelector('#guided_toggle');
 const goalText = document.querySelector('#goal');
 const progress = document.querySelector('#progress');
 const pips = document.querySelector('#pips');
@@ -51,10 +51,14 @@ const clock = document.querySelector('#clock');
 const time = document.querySelector('#time');
 const pauseButton = document.querySelector('#pause');
 const rules = document.querySelector('#rules');
+const rulesTitle = document.querySelector('#rules_title');
+const examples = document.querySelector('#examples');
+const startTutorialButton = document.querySelector('#start_tutorial');
 
 let built;
 // How many cards to start with for each goal, unless the player has chosen.
 let suggestedSizes;
+// What the player is looking for: a key of GOALS.
 let mode = 'trio';
 // The game waits while the tutorial is open.
 let inTutorial = false;
@@ -76,7 +80,7 @@ function useDeck(deck, choices) {
     goal,
     built.isCustom || !deck.startingCards ? chooseBoard(built.cards, goal, 500).size : deck.startingCards,
   ]));
-  if (!built.modes[mode]) [mode] = Object.keys(built.modes);
+  if (!built.goals.includes(mode)) [mode] = built.goals;
 
   document.title = deck === DECKS[0] && !built.isCustom ? 'Trio game' : `${deck.name} · Trio game`;
   history.replaceState(null, '', built.isCustom || deck !== DECKS[0] ? `?${toQuery(deck, built.choices)}` : location.pathname);
@@ -92,7 +96,6 @@ function useDeck(deck, choices) {
     new Option('Suggested', ''),
     ...[6, 9, 12, 15, 18, 21, 24, 27].filter((size) => size <= built.cards.length).map((size) => new Option(size))
   );
-  renderRules();
   startGame();
 }
 
@@ -107,12 +110,16 @@ function renderDeckMenu() {
 }
 
 function renderModes() {
-  const names = ['tutorial', ...Object.keys(built.modes)];
-  modes.replaceChildren(...names.map((value) =>
+  modes.replaceChildren(...built.goals.map((value) =>
     createElement('label', {},
       createElement('input', { type: 'radio', name: 'mode', value, autocomplete: 'off' }), MODE_NAMES[value])
   ));
-  modes.classList.toggle('few', names.length < 4);
+}
+
+/** How many cards to start with for each goal. */
+function boardSizes() {
+  const size = Number(sizeMenu.value);
+  return size ? Object.fromEntries(built.goals.map((goal) => [goal, size])) : suggestedSizes;
 }
 
 function startGame() {
@@ -123,30 +130,30 @@ function startGame() {
   inTutorial = false;
   stopwatch.reset();
   clearBoard(built.deck);
-  const size = Number(sizeMenu.value);
-  const boards = size ? Object.fromEntries(built.goals.map((goal) => [goal, size])) : suggestedSizes;
-  round = createRound(built, { mode, boards });
+  round = createRound(built, { goal: mode, boards: boardSizes(), isGuided: guidedToggle.checked });
   render();
 }
 
 function showTutorial() {
   inTutorial = true;
   render();
-  openTutorial(built, drawingOptions, () => {
-    [mode] = Object.keys(built.modes);
-    startMode();
-  });
+  openTutorial(built, drawingOptions);
 }
 
-/** Starts looking for the mode's first goal, on whatever board is showing. */
-function startMode() {
+function closeTutorial() {
   inTutorial = false;
+  render();
+  howToPlayButton.focus();
+}
+
+/** Starts looking for the mode's goal, on whatever board is showing. */
+function startMode() {
   // Modes can suggest different numbers of cards, so deal again if nothing has happened yet.
-  if (round.isUntouched() && round.startingSize(mode) !== round.slots.length) {
+  if (round.isUntouched() && Math.min(boardSizes()[mode], built.cards.length) !== round.slots.length) {
     startGame();
     return;
   }
-  round.setMode(mode);
+  round.setGoal(mode);
   render();
 }
 
@@ -165,31 +172,31 @@ function hideCards() {
   timeout = setTimeout(() => {
     timeout = undefined;
     hidden = false;
-    round.note = '';
+    round.resume();
     render();
   }, TIMEOUT_MS);
   render();
 }
 
 function render() {
-  const { slots, selected, hint, over, note, explained, pile, found } = round;
+  const { slots, given, selected, hint, over, note, explained, pile, found } = round;
   const blocked = timeout !== undefined || paused;
-  const goal = round.goal();
 
   play.hidden = inTutorial;
   tutorial.hidden = !inTutorial;
-  modes.querySelector(`[value=${inTutorial ? 'tutorial' : mode}]`).checked = true;
+  // A deck with only one thing to look for has nothing to choose.
+  modes.hidden = inTutorial || built.goals.length === 1;
+  modes.querySelector(`[value=${mode}]`).checked = true;
+  setText(howToPlayButton, `How to play ${mode}`);
 
   layOut(slots, (card) => drawPickable(built, card, drawingOptions(), choose));
   slots.forEach((card, i) => renderState(card, i, selected.has(i), Boolean(hint?.revealed.has(i))));
   board.classList.toggle('blank', hidden || paused);
   board.inert = paused;
 
-  setText(goalText, over ? 'Game over' : `Find a ${goal}`);
-  renderProgress(GOALS[goal].size);
-  const nextGoal = round.nextGoal();
-  setText(message, paused ? 'Paused' : note || (nextGoal === goal ? '' : `Then a ${nextGoal}`));
-  message.classList.toggle('quiet', !note);
+  setText(goalText, over ? 'Game over' : `${given.length ? 'Finish the' : 'Find a'} ${mode}`);
+  renderProgress();
+  setText(message, paused ? 'Paused' : note);
 
   lastAnswer.hidden = !explained;
   if (explained) {
@@ -202,7 +209,7 @@ function render() {
   score.replaceChildren(
     ...[
       ...built.goals
-        .filter((name) => built.modes[mode].includes(name) || found[name] > 0)
+        .filter((name) => name === mode || found[name] > 0)
         .map((name) => countOf(found[name], name)),
       countOf(round.hints, 'hint'),
       countOf(round.misses, 'miss', 'misses'),
@@ -210,6 +217,7 @@ function render() {
   );
 
   modes.disabled = blocked;
+  guidedToggle.disabled = blocked;
   hintButton.disabled = blocked || over;
   dealButton.disabled = blocked || pile.length === 0;
   dealButton.textContent = DEAL_LABELS[Math.min(3, pile.length)];
@@ -232,7 +240,8 @@ function renderState(card, index, isSelected, isHinted) {
   labelPickable(built, item, card, index, drawingOptions(), isHinted ? ' (hint)' : '');
 }
 
-function renderProgress(size) {
+function renderProgress() {
+  const { size } = GOALS[mode];
   progress.hidden = round.over;
   setText(picked, `${round.selected.size} of ${size} picked`);
   drawMarks(pips, round.selected.size, size);
@@ -242,35 +251,54 @@ function renderProgress(size) {
 function redraw() {
   for (const card of round.slots) drawCard(pickButton(itemFor(card)), built, card, drawingOptions());
   render();
-  renderRules();
   if (inTutorial) redrawTutorial();
 }
 
-/** Fills in the rules for the deck, with an example of each goal. */
+/** Fills in the rules for what the player is looking for, with examples from the deck. */
 function renderRules() {
+  setText(rulesTitle, `How to play ${mode}`);
+  for (const part of rules.querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== mode;
   const features = listWords(built.varying.map(nameOf));
-  for (const section of rules.querySelectorAll('[data-goal]')) {
-    const { goal } = section.dataset;
-    section.hidden = !built.goals.includes(goal);
-    if (section.hidden) continue;
-    const list = section.querySelector('.features');
-    if (list) list.textContent = features;
-    section.querySelector('.example').replaceChildren(
-      ...drawExplanation(built, goal, exampleOf(goal), { bars: barsToggle.checked })
-    );
-  }
+  for (const list of rules.querySelectorAll('.features')) list.textContent = features;
+  examples.replaceChildren(...[exampleOf(mode), nearMissOf(mode)].filter(Boolean).map((cards) =>
+    createElement('div', { className: 'example' },
+      ...drawExplanation(built, mode, cards, { bars: barsToggle.checked }))
+  ));
+  // The tutorial teaches the first thing there is to find, which the others build on.
+  startTutorialButton.hidden = mode !== built.goals[0];
+}
+
+/** The cards with codes that start with these numbers and end in zeros, if the deck has them all. */
+function cardsStarting(...starts) {
+  const cards = starts.map((start) => built.cardFor(built.varying.map((_, i) => start[i] ?? 0)));
+  return cards.some((card) => card.isMissing) ? null : cards;
 }
 
 function exampleOf(goal) {
-  // Two pairs that differ in one feature each, if the deck has these cards.
-  const rest = built.varying.slice(2).map(() => 0);
-  const simple = [[0, 0], [1, 0], [2, 1], [2, 2]].map((start) => built.cardFor([...start, ...rest]));
-  if (goal === 'bridge' && !simple.some((card) => card.isMissing)) return simple;
+  const simple = {
+    trio: [[0], [1], [2]],
+    // Two pairs that differ in one feature each.
+    bridge: [[0, 0], [1, 0], [2, 1], [2, 2]],
+    quartet: [[0, 0], [1, 0], [2, 1], [3, 1]],
+  };
   const cards = shuffle(built.cards, seeded(5));
-  return findAnswer(cards, goal).map((i) => cards[i]);
+  return cardsStarting(...simple[goal]) ?? findAnswer(cards, goal).map((i) => cards[i]);
 }
 
-document.querySelector('#how_to_play').addEventListener('click', () => rules.showModal());
+/** Cards that would be an answer but for one feature, or null for a goal that isn't about features. */
+function nearMissOf(goal) {
+  if (goal === 'bridge') return null;
+  const [first, second, third] = [[0, 0], [0, 1], [1, 2]];
+  const simple = goal === 'trio' ? [first, second, third] : [first, second, third, [2, 3]];
+  return cardsStarting(...simple);
+}
+
+howToPlayButton.addEventListener('click', () => {
+  renderRules();
+  rules.showModal();
+});
+startTutorialButton.addEventListener('click', showTutorial);
+onTutorialExit(closeTutorial);
 document.querySelector('#restart').addEventListener('click', startGame);
 hintButton.addEventListener('click', () => {
   round.giveHint();
@@ -281,12 +309,12 @@ dealButton.addEventListener('click', () => {
   render();
 });
 modes.addEventListener('change', (event) => {
-  if (event.target.value === 'tutorial') {
-    showTutorial();
-    return;
-  }
   mode = event.target.value;
   startMode();
+});
+guidedToggle.addEventListener('change', () => {
+  round.setGuided(guidedToggle.checked);
+  render();
 });
 deckMenu.addEventListener('change', () => {
   if (deckMenu.value === 'own') return;
@@ -305,9 +333,6 @@ timerToggle.addEventListener('change', () => {
 pauseButton.addEventListener('click', () => {
   paused = !paused;
   render();
-});
-window.addEventListener('resize', () => {
-  if (inTutorial) redrawTutorial();
 });
 setInterval(renderTime, 250);
 

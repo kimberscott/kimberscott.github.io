@@ -26,7 +26,6 @@ export default {
     { id: 'texture', name: 'Shading', pool: textures, start: all(textures) },
     { id: 'shape', name: 'Shape', pool: shapes, start: all(shapes), verbs: ['shows', 'show', 'show'], tally: ({ label }, count) => (count === 1 ? label : `${label}s`) },
   ],
-  clueOrder: ['color', 'shape', 'number', 'texture'],
   draw({ values: { number, color, texture, shape } }, { bars, built }) {
     const drawing = `<svg viewBox="-1 -1 56 28"><path d="${PATHS[shape.id]}"/></svg>`;
     return `<span class="shapes ${color.id} ${texture.id}">${drawing.repeat(Number(number.id))}</span>

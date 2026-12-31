@@ -3,19 +3,19 @@
 import { GOALS, findAnswer } from './rules.js';
 import { shuffle } from './stats.js';
 
-const plural = (goal) => `${goal}s`;
-
 /**
- * `boards` gives the starting number of cards for each goal. When goals alternate, the board
- * is the largest that any of them needs.
+ * `goal` is what to look for: a key of GOALS. `boards` gives the starting number of cards for each
+ * goal. If `isGuided` is set, each answer starts with two of its cards selected.
  */
-export function createRound(built, { mode, boards, random = Math.random }) {
+export function createRound(built, { goal, boards, isGuided = false, random = Math.random }) {
   const round = {
     built,
-    mode,
-    turn: 0,
+    goal,
+    isGuided,
     pile: shuffle(built.cards, random),
     slots: [],
+    // The indexes of the cards that guided mode picked, which stay selected until they are used.
+    given: [],
     selected: new Set(),
     // The answer that hints are revealing (null if there isn't one) and the indexes shown so far.
     hint: null,
@@ -28,9 +28,7 @@ export function createRound(built, { mode, boards, random = Math.random }) {
     explained: null,
   };
 
-  const goals = () => built.modes[round.mode];
-  round.startingSize = (forMode) => Math.max(...built.modes[forMode].map((goal) => boards[goal]));
-  const startingSize = () => round.startingSize(round.mode);
+  const startingSize = () => boards[round.goal];
 
   /** Whether nothing has been found, hinted, missed or dealt since the start. */
   round.isUntouched = () =>
@@ -38,37 +36,47 @@ export function createRound(built, { mode, boards, random = Math.random }) {
     && round.slots.length === Math.min(startingSize(), built.cards.length)
     && round.slots.length + round.pile.length === built.cards.length;
 
-  const goalAt = (turn) => goals()[turn % goals().length];
-  round.goal = () => goalAt(round.turn);
-  round.nextGoal = () => goalAt(round.turn + 1);
-
   function dealTo(size) {
     round.slots.push(...round.pile.splice(0, Math.max(0, size - round.slots.length)));
   }
 
-  /** Once the pile is empty, skips a goal that can't be met, or ends the round if none can be. */
-  function checkForEnd() {
-    round.over = false;
-    if (round.pile.length > 0 || findAnswer(round.slots, round.goal())) return;
-    const stuck = round.goal();
-    if (goals().some((goal) => findAnswer(round.slots, goal))) {
-      while (!findAnswer(round.slots, round.goal())) round.turn++;
-      round.note = `${round.note} No ${plural(stuck)} left, so find a ${round.goal()}.`.trim();
-    } else {
-      round.over = true;
-      round.note = `${round.note} Game over: no ${goals().map(plural).join(' or ')} left!`.trim();
-    }
+  const noAnswerNote = () => `There's no ${round.goal} on the board. Deal more cards!`;
+
+  /** Whether guided mode is on, but had no answer on the board to pick cards from. */
+  const needsOpening = () => round.isGuided && round.given.length === 0;
+
+  /** Ends the round if there is nothing left to find. Returns a note, which can be empty. */
+  function checkBoard() {
+    round.over = round.pile.length === 0 && !findAnswer(round.slots, round.goal);
+    if (round.over) return `Game over: no ${round.goal}s left!`;
+    return needsOpening() ? noAnswerNote() : '';
   }
 
-  round.setMode = (nextMode) => {
-    round.mode = nextMode;
-    round.turn = 0;
-    round.selected.clear();
+  /** The indexes of two cards that start a random answer, or none if there is no answer. */
+  function findOpening() {
+    const cards = shuffle(round.slots, random);
+    const answer = findAnswer(cards, round.goal)?.map((i) => cards[i]);
+    return answer ? GOALS[round.goal].opening(answer).map((card) => round.slots.indexOf(card)) : [];
+  }
+
+  /** Starts looking for the next answer. Returns a note, which can be empty. */
+  function startAnswer() {
+    round.given = round.isGuided ? findOpening() : [];
+    round.selected = new Set(round.given);
     round.hint = null;
-    round.note = '';
+    return checkBoard();
+  }
+
+  round.setGoal = (nextGoal) => {
+    round.goal = nextGoal;
     round.explained = null;
     dealTo(startingSize());
-    checkForEnd();
+    round.note = startAnswer();
+  };
+
+  round.setGuided = (isOn) => {
+    round.isGuided = isOn;
+    round.note = startAnswer();
   };
 
   /** Fills the gaps left by found cards from the pile, or from the end of a large board. */
@@ -90,9 +98,9 @@ export function createRound(built, { mode, boards, random = Math.random }) {
 
   /** Selects or deselects a card. Returns 'found' or 'miss' if that completes a guess. */
   round.toggle = (index) => {
-    if (round.over) return null;
+    if (round.over || round.given.includes(index)) return null;
     if (!round.selected.delete(index)) round.selected.add(index);
-    const goal = round.goal();
+    const { goal } = round;
     const { size, isAnswer } = GOALS[goal];
     if (round.selected.size < size) return null;
 
@@ -104,40 +112,40 @@ export function createRound(built, { mode, boards, random = Math.random }) {
       round.note = `Timeout: that's not a ${goal}!`;
       return 'miss';
     }
-    round.selected.clear();
     round.found[goal]++;
-    round.turn++;
-    round.hint = null;
-    round.note = `${goal[0].toUpperCase()}${goal.slice(1)}!`;
     replaceCards(chosen);
-    checkForEnd();
+    round.note = `${goal[0].toUpperCase()}${goal.slice(1)}! ${startAnswer()}`.trim();
     return 'found';
   };
 
   /** Clears a wrong guess. */
   round.clearGuess = () => {
-    round.selected.clear();
+    round.selected = new Set(round.given);
+  };
+
+  /** Replaces the note about a wrong guess, once the player can go on. */
+  round.resume = () => {
+    round.note = checkBoard();
   };
 
   round.dealMore = () => {
     dealTo(round.slots.length + 3);
     if (!round.hint?.answer) round.hint = null;
-    round.note = '';
-    checkForEnd();
+    round.note = needsOpening() ? startAnswer() : checkBoard();
   };
 
   /** Reveals one more card of an answer, building on the player's selection if possible. */
   round.giveHint = () => {
-    const goal = round.goal();
+    const { goal } = round;
     if (!round.hint) {
       const answer = findAnswer(round.slots, goal, [...round.selected])
-        ?? findAnswer(round.slots, goal);
+        ?? findAnswer(round.slots, goal, round.given);
       round.hint = { answer, revealed: new Set() };
       if (!answer) round.hints++;
     }
     const { answer, revealed } = round.hint;
     if (!answer) {
-      round.note = `There's no ${goal} on the board. Deal more cards!`;
+      round.note = noAnswerNote();
       return;
     }
     if (revealed.size < answer.length) {
@@ -154,6 +162,6 @@ export function createRound(built, { mode, boards, random = Math.random }) {
     }
   };
 
-  round.setMode(mode);
+  round.setGoal(goal);
   return round;
 }

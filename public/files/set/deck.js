@@ -13,7 +13,6 @@
 //   title(card)            what to call a card aloud before its attributes
 //   lookUp(values, choices)  extra details for a card, or null if there is no such card
 //   startingCards          how many cards to deal, instead of working it out
-//   clueOrder              attribute ids, in the order for tutorial clues
 //   isDark, hasColor       whether cards are dark, and whether color matters
 //   hasSound, play(card)   for cards that are heard and not seen
 //   wordList(built)        words to look up while playing
@@ -74,9 +73,6 @@ export function buildDeck(deck, rawChoices = {}) {
   const cards = all.filter((card) => !card.isMissing);
 
   const goals = varying.length < 2 ? [] : deck.goals.filter((goal) => countAnswers(cards, goal) > 0);
-  // The goals in each mode, in the order they take turns.
-  const modes = Object.fromEntries(goals.map((goal) => [goal, [goal]]));
-  if (goals.length > 1) modes.alternating = goals;
 
   return {
     deck,
@@ -87,7 +83,6 @@ export function buildDeck(deck, rawChoices = {}) {
     cards,
     missing: all.filter((card) => card.isMissing),
     goals,
-    modes,
     isCustom: toQuery(deck, choices) !== toQuery(deck, cleanChoices(deck, {})),
     /** The card with a code, which has `isMissing` set if the deck has no such card. */
     cardFor: (code) => byKey.get(toKey(code)),

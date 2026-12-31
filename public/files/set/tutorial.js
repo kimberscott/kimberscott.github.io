@@ -1,12 +1,11 @@
-// Teaches a deck: what is on its cards, a few rounds of choosing the missing card, then finding it
-// on full boards.
-import { fitGrid, moveWithArrows, shakeElements } from './board.js';
+// Teaches a deck: what is on its cards, then a few rounds of choosing the missing card.
+import { shakeElements } from './board.js';
 import {
   createElement, drawKey, drawListenButton, drawMarks, drawPickable, drawStatic, labelPickable,
   pickButton, setText,
 } from './cards.js';
 import { explainMissing, listWords, nameOf } from './explain.js';
-import { dealBoard, dealRound, fitsClues, planLessons } from './lessons.js';
+import { dealRound, planLessons } from './lessons.js';
 import { GOALS, differences } from './rules.js';
 
 const title = document.querySelector('#tutorial_title');
@@ -16,7 +15,7 @@ const table = document.querySelector('#tutorial_table');
 const givenHeading = document.querySelector('#tutorial_given');
 const missingHeading = document.querySelector('#tutorial_missing');
 const feedback = document.querySelector('#tutorial_feedback');
-const backButton = document.querySelector('#tutorial_back');
+const exitButton = document.querySelector('#tutorial_exit');
 const nextButton = document.querySelector('#tutorial_next');
 const dots = document.querySelector('#tutorial_dots');
 
@@ -31,24 +30,14 @@ let puzzle;
 let solved;
 // Wrong cards that the player has tried.
 let tried;
-// How many clues are showing on a full board.
-let clues;
-let play;
 let getOptions;
 
 const lesson = () => lessons[step];
-const isBoard = () => lesson().kind === 'board';
 const isLastStep = () => step === lessons.length - 1;
-const startingClues = () => (isBoard() ? Math.min(lesson().clues, puzzle.clues.length) : 0);
-const shownClues = () => puzzle.clues.slice(0, clues);
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
-/**
- * Shows the tutorial for a deck, where the player left it. `options()` says how to draw cards, and
- * `onPlay` is called when the player chooses to play.
- */
-export function openTutorial(newBuilt, options, onPlay) {
-  play = onPlay;
+/** Shows the tutorial for a deck, where the player left it. `options()` says how to draw cards. */
+export function openTutorial(newBuilt, options) {
   getOptions = options;
   if (newBuilt !== built) {
     built = newBuilt;
@@ -61,9 +50,23 @@ export function openTutorial(newBuilt, options, onPlay) {
   } else {
     render();
   }
+  exitButton.focus();
 }
 
-/** Draws the cards again, after a change to how they look or to the size of the window. */
+/** Calls `onExit` when the player leaves the tutorial, partway or at the end. */
+export function onTutorialExit(onExit) {
+  exitButton.addEventListener('click', onExit);
+  nextButton.addEventListener('click', () => {
+    if (isLastStep()) {
+      onExit();
+      return;
+    }
+    startStep(step + 1);
+    stage.querySelector('button.card').focus();
+  });
+}
+
+/** Draws the cards again, after a change to how they look. */
 export function redrawTutorial() {
   render();
 }
@@ -71,12 +74,9 @@ export function redrawTutorial() {
 function startStep(newStep) {
   step = newStep;
   const { kind } = lesson();
-  puzzle = null;
-  if (kind === 'round') puzzle = dealRound(built, lesson().differences);
-  if (isBoard()) puzzle = dealBoard(built);
+  puzzle = kind === 'round' ? dealRound(built, lesson().differences) : null;
   solved = kind === 'intro';
   tried = new Set();
-  clues = puzzle ? startingClues() : 0;
   feedback.textContent = '';
   render();
 }
@@ -88,7 +88,7 @@ function explain(position) {
 }
 
 function choose(card) {
-  if (solved || puzzle.given.includes(card)) return;
+  if (solved) return;
   if (card === puzzle.answer) {
     solved = true;
     feedback.textContent = `That's a ${goal}!${isLastStep() ? " You're ready to play." : ''}`;
@@ -106,18 +106,13 @@ function choose(card) {
 }
 
 function render() {
-  if (isBoard()) renderBoard();
-  else if (puzzle) renderRound();
+  if (puzzle) renderRound();
   else renderIntro();
 
-  const nextClue = isBoard() ? puzzle.clues[clues] : undefined;
-  nextButton.hidden = !solved && nextClue === undefined;
-  if (solved) nextButton.textContent = isLastStep() ? 'Play' : 'Next';
-  else if (nextClue !== undefined) nextButton.textContent = `Clue: ${nameOf(built.varying[nextClue])}`;
-  backButton.hidden = solved || clues === startingClues();
+  nextButton.hidden = !solved;
+  nextButton.textContent = isLastStep() ? 'Play' : 'Next';
   dots.ariaLabel = `Step ${step + 1} of ${lessons.length}`;
   drawMarks(dots, step + 1, lessons.length);
-  dots.children[lessons.findIndex(({ kind }) => kind === 'board')].classList.add('new-part');
 }
 
 function renderIntro() {
@@ -155,31 +150,6 @@ function renderRound() {
   table.tBodies[0].replaceChildren(...built.varying.map((attribute, i) => tableRow(attribute, i, shown)));
 }
 
-function renderBoard() {
-  const count = puzzle.given.length === 2 ? 'Two' : 'Three';
-  const isLastClue = clues === puzzle.clues.length;
-  title.textContent = 'On a full board';
-  if (clues === 0) {
-    setText(prompt, `${count} cards are picked. Find the ${ordinal} one yourself, or ask for a clue.`);
-  } else {
-    setText(
-      prompt,
-      ...(clues === startingClues() ? [`${count} cards are picked. `] : []),
-      ...explain(puzzle.clues[clues - 1]),
-      ...(isLastClue && !solved ? [' One card is left. Pick it!'] : [])
-    );
-  }
-
-  const options = getOptions();
-  const board = createElement('div', { className: 'board', role: 'group', ariaLabel: 'Cards' },
-    ...puzzle.cards.map((card, i) => choice(card, i, { ...options, notes: options.notes || solved })));
-  fitGrid(board, puzzle.cards.length, built.deck, 20.5);
-  moveWithArrows(board);
-  showCards(board);
-
-  table.hidden = true;
-}
-
 /** A card that can't be picked, but can be heard if its deck has sound. */
 function shownCard(card) {
   const picture = drawStatic(built, card, { bars: getOptions().bars });
@@ -196,11 +166,7 @@ function showCards(...rows) {
 function choice(card, index, options) {
   const item = drawPickable(built, card, options, choose);
   const button = pickButton(item);
-  const isAnswer = card === puzzle.answer;
-  const isPicked = puzzle.given.includes(card) || (isBoard() && solved && isAnswer);
-  if (isBoard()) button.ariaPressed = isPicked;
-  const isRuledOut = !isPicked
-    && (tried.has(card) || (solved && !isAnswer) || !fitsClues(card, puzzle.answer, shownClues()));
+  const isRuledOut = tried.has(card) || (solved && card !== puzzle.answer);
   button.classList.toggle('ruled-out', isRuledOut);
   labelPickable(built, item, card, index, options, isRuledOut ? ' (ruled out)' : '');
   return item;
@@ -212,25 +178,3 @@ function tableRow({ name, values }, position, shown) {
     createElement('td', {}, puzzle.given.map((card) => values[card.code[position]].label).join(', ')),
     createElement('td', {}, shown === 'answers' ? values[puzzle.answer.code[position]].label : '?'));
 }
-
-nextButton.addEventListener('click', () => {
-  if (solved && isLastStep()) {
-    play();
-    return;
-  }
-  if (solved) {
-    startStep(step + 1);
-  } else {
-    clues++;
-    feedback.textContent = '';
-    render();
-  }
-  if (nextButton.hidden) stage.querySelector('button.card:not(.ruled-out, [aria-pressed="true"])').focus();
-});
-
-backButton.addEventListener('click', () => {
-  clues--;
-  feedback.textContent = '';
-  render();
-  if (backButton.hidden) nextButton.focus();
-});

@@ -54,11 +54,13 @@ export function pairUp([a, b, c, d]) {
 
 export const isBridge = (cards) => pairUp(cards).mismatches.length === 0;
 
-// `values` is how many values an attribute must have for the goal to make sense.
+// `values` is how many values an attribute must have for the goal to make sense. `opening` picks two
+// cards of an answer to start it with. For a bridge, they are one of its pairs.
+const firstTwo = (cards) => cards.slice(0, 2);
 export const GOALS = {
-  trio: { size: 3, values: 3, isAnswer: isTrio },
-  bridge: { size: 4, values: 3, isAnswer: isBridge },
-  quartet: { size: 4, values: 4, isAnswer: isQuartet },
+  trio: { size: 3, values: 3, isAnswer: isTrio, opening: firstTwo },
+  bridge: { size: 4, values: 3, isAnswer: isBridge, opening: (cards) => pairUp(cards).pairs[0] },
+  quartet: { size: 4, values: 4, isAnswer: isQuartet, opening: firstTwo },
 };
 
 /**

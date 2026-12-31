@@ -9,13 +9,9 @@ export function createElement(tag, properties = {}, ...children) {
 
 export const countOf = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-/**
- * Sets text, which can include elements. Leaves it alone if it already reads the same, so that
- * screen readers don't announce it again.
- */
-export function setText(element, ...contents) {
-  const text = contents.map((content) => content.textContent ?? content).join('');
-  if (element.textContent !== text) element.replaceChildren(...contents);
+/** Leaves text alone if it already reads the same, so that screen readers don't announce it again. */
+export function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
 }
 
 /** Shows progress as `total` marks, with the first ones filled in. */

@@ -35,15 +35,15 @@ const buttonFor = (card) => pickButton(items.get(card));
 
 /**
  * Lays out `count` cards in a grid, with the rows and columns that give the largest cards that fit
- * the window and a preference for full rows. `otherHeight` is the height of the rest of the page
- * on a narrow screen, in rem.
+ * the window and a preference for full rows.
  */
-export function fitGrid(grid, count, { shape, hasSound }, otherHeight = 17.7) {
+function fitBoard(count) {
+  const { shape, hasSound } = deck;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const isWide = matchMedia(WIDE_PAGE).matches;
   const pageWidth = document.documentElement.clientWidth / rem;
   const width = isWide ? Math.min(pageWidth - 3, 62) - 17 : Math.min(pageWidth - 1.5, 36);
-  const height = window.innerHeight / rem - (isWide ? 6.2 : otherHeight);
+  const height = window.innerHeight / rem - (isWide ? 9.8 : 20);
   const gap = Math.min(0.65, Math.max(0.3, pageWidth * 0.02));
   // Words and faces need more room than plain shapes.
   const smallest = SMALLEST_CARD * Math.max(1, shape * 1.35);
@@ -72,14 +72,14 @@ export function fitGrid(grid, count, { shape, hasSound }, otherHeight = 17.7) {
   // With three rows, cards go down the columns, so that dealing three more adds a column and
   // leaves the others where they are. Otherwise three more cards mostly add to the last row.
   const isByColumn = best.rows === 3;
-  Object.assign(grid.style, {
+  Object.assign(board.style, {
     gap: `${gap}rem`,
     gridAutoFlow: isByColumn ? 'column' : 'row',
     gridTemplateRows: isByColumn ? 'repeat(3, auto)' : 'none',
     gridTemplateColumns: `repeat(${best.columns}, ${best.size}rem)`,
   });
-  grid.style.setProperty('--ratio', shape);
-  grid.dataset.step = isByColumn ? '3 1' : `1 ${best.columns}`;
+  board.style.setProperty('--ratio', shape);
+  board.dataset.step = isByColumn ? '3 1' : `1 ${best.columns}`;
 }
 
 /** Shows `cards`, using makeItem(card) to draw each new one. */
@@ -90,7 +90,7 @@ export function layOut(cards, makeItem) {
   const focusedIndex = [...board.children].findIndex((item) => item.contains(document.activeElement));
 
   for (const card of cards) if (!items.has(card)) items.set(card, makeItem(card));
-  fitGrid(board, cards.length, deck);
+  fitBoard(cards.length);
   board.replaceChildren(...cards.map((card) => items.get(card)));
   if (focusedIndex >= 0 && cards.length) {
     buttonFor(cards[Math.min(focusedIndex, cards.length - 1)]).focus();
@@ -168,20 +168,16 @@ export function shakeElements(elements) {
   }
 }
 
-/** Lets the arrow keys move between cards, or between their listen buttons. */
-export function moveWithArrows(grid) {
-  grid.addEventListener('keydown', (event) => {
-    const [across, down] = grid.dataset.step.split(' ').map(Number);
-    const step = { ArrowLeft: -across, ArrowRight: across, ArrowUp: -down, ArrowDown: down }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const index = [...grid.children].findIndex((item) => item.contains(event.target));
-    const next = grid.children[index + step];
-    if (next) (event.target.matches('.listen') ? next.querySelector('.listen') : pickButton(next)).focus();
-  });
-}
-
-moveWithArrows(board);
+// The arrow keys move between cards, or between their listen buttons.
+board.addEventListener('keydown', (event) => {
+  const [across, down] = board.dataset.step.split(' ').map(Number);
+  const step = { ArrowLeft: -across, ArrowRight: across, ArrowUp: -down, ArrowDown: down }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const index = [...board.children].findIndex((item) => item.contains(event.target));
+  const next = board.children[index + step];
+  if (next) (event.target.matches('.listen') ? next.querySelector('.listen') : pickButton(next)).focus();
+});
 window.addEventListener('resize', () => {
-  if (shown.length) fitGrid(board, shown.length, deck);
+  if (shown.length) fitBoard(shown.length);
 });

@@ -10,7 +10,7 @@ With the Node version in `.nvmrc`:
 node --test --test-concurrency=4 'tools/trio/test/*.test.js'
 ```
 
-This plays every deck to the end in every mode using hints, checks the rules and explanations against slower versions of the same rules, and checks the tutorial's puzzles. It does the same for several hundred decks of the kind that players can make.
+This plays every deck to the end in every mode using hints, with guided mode on and off, checks the rules and explanations against slower versions of the same rules, and checks the tutorial's puzzles. It does the same for several hundred decks of the kind that players can make.
 
 ## Where the game's code lives
 
