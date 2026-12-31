@@ -10,6 +10,7 @@ Needs the Node version in `.nvmrc` (`nvm install`).
 npm install
 npm run dev      # preview at http://localhost:4321
 npm run check    # type-check
+npm test         # test the games
 npm run build    # build to dist/
 ```
 
