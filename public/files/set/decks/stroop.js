@@ -57,7 +57,7 @@ export default {
       id: 'word', name: 'Meaning', pool: toValues(...COLORS), start: ['red', 'orange', 'yellow'],
       verbs: ['means', 'mean', 'mean'],
     },
-    { id: 'language', name: 'Language', pool: languages, start: ['en', 'es', 'de'] },
+    { id: 'language', name: 'Language', pool: languages, start: ['en', 'es', 'ht'] },
     {
       id: 'ink', name: 'Ink', pool: colorPhrases(colorValues(COLORS, true), (id) => `in ${id} ink`),
       start: ['red', 'orange', 'yellow'],
