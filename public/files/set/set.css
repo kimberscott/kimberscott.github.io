@@ -23,7 +23,7 @@
   /* The space the board can take up: the page's width (cqw is measured from the body), and what
      the controls leave of the height. */
   --board-width: min(100cqw, 36rem);
-  --board-height: 100svh - 17.7rem;
+  --board-height: 100svh - 20rem;
 
   background: var(--bg);
 }
@@ -33,6 +33,9 @@
 
 body {
   container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
   margin: 0;
   padding: 0.75rem;
   color: var(--text);
@@ -48,24 +51,36 @@ button:disabled { cursor: default; opacity: 0.5; }
   outline-offset: 2px;
 }
 
-#game { max-width: 36rem; margin: 0 auto; }
+#game { width: 100%; max-width: 36rem; margin: 0 auto; }
+
+/* On a phone, this shares a line with the header, which leaves room for it. */
+#home { position: absolute; line-height: 1.8rem; }
+#home, footer a { width: fit-content; color: var(--accent); text-decoration: none; }
+:is(#home, footer a):hover { text-decoration: underline; }
+.site-name { display: none; }
+
+footer { margin-top: auto; padding-top: 0.75rem; text-align: right; font-size: 0.9rem; }
 
 header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 clamp(0.4rem, 2.5vw, 0.75rem);
+  align-items: center;
+  gap: 0.75rem;
   margin-bottom: 0.6rem;
+  padding-left: 1.6rem;
   font-size: 0.9rem;
   white-space: nowrap;
 }
-header a { color: var(--accent); text-decoration: none; }
-header a:hover { text-decoration: underline; }
-h1 { flex: 1; font-size: 1.05rem; }
-.site-name { display: none; }
+h1 { font-size: 1.05rem; }
 
 .plain { padding: 0.25rem 0; border: 0; background: none; color: var(--muted); }
 .plain:hover { color: var(--accent); }
+
+#restart, #pause {
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--raised);
+}
+#restart { padding: 0.15rem 0.6rem; }
 
 .icon {
   display: block;
@@ -78,7 +93,7 @@ h1 { flex: 1; font-size: 1.05rem; }
   stroke-linejoin: round;
 }
 
-#settings_button { align-self: center; anchor-name: --settings; }
+#settings_button { margin-left: auto; anchor-name: --settings; }
 #settings {
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--line);
@@ -96,7 +111,8 @@ h1 { flex: 1; font-size: 1.05rem; }
   }
 }
 #settings label { display: flex; align-items: center; gap: 1.5rem; cursor: pointer; }
-#settings input {
+
+.switch {
   appearance: none;
   width: 2.2rem;
   height: 1.25rem;
@@ -107,7 +123,8 @@ h1 { flex: 1; font-size: 1.05rem; }
   outline: none;
   cursor: pointer;
 }
-#settings input::before {
+
+.switch::before {
   content: '';
   display: block;
   width: 0.95rem;
@@ -115,8 +132,8 @@ h1 { flex: 1; font-size: 1.05rem; }
   border-radius: 50%;
   background: var(--bg);
 }
-#settings input:checked { background: var(--text); }
-#settings input:checked::before { translate: 0.95rem; }
+.switch:checked { background: var(--text); }
+.switch:checked::before { translate: 0.95rem; }
 
 /* These stand in for each other, and their contents are laid out as part of the page. */
 #play, #tutorial { display: contents; }
@@ -124,13 +141,13 @@ h1 { flex: 1; font-size: 1.05rem; }
 main {
   position: relative;
   display: grid;
-  grid-template: 'modes' 'status' 'board' 'actions' 'last_answer' 'score' / minmax(0, 1fr);
+  grid-template: 'modes' 'options' 'status' 'board' 'actions' 'last_answer' 'score' / minmax(0, 1fr);
 }
 
 #modes {
   grid-area: modes;
   display: grid;
-  grid-template-columns: 1.2fr 0.85fr 1.05fr 1.3fr;
+  grid-template-columns: 1fr 1fr;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -147,6 +164,21 @@ main {
 #modes label:has(:checked) { background: var(--raised); font-weight: 600; }
 #modes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 
+#options {
+  grid-area: options;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+#how_to_play { color: var(--accent); }
+#how_to_play:hover { text-decoration: underline; }
+#options label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+
+#tutorial_exit { grid-area: modes; justify-self: start; font-size: 0.9rem; }
+
 #status, #tutorial_intro {
   grid-area: status;
   display: grid;
@@ -160,7 +192,6 @@ main {
 #pips span { width: 0.75rem; height: 1.1rem; border: 1px solid var(--text); border-radius: 3px; }
 :is(#pips, #tutorial_dots) .filled { background: var(--text); }
 #message { grid-area: message; min-height: 1.4em; font-size: 0.95rem; }
-#message.quiet { color: var(--muted); }
 #status:has(#clock[hidden]) #message { grid-column: 1 / -1; }
 #clock { grid-area: clock; display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; line-height: 1.2; }
 #time { font-variant-numeric: tabular-nums; }
@@ -168,9 +199,6 @@ main {
   /* Taller than its line without taking up more room, so that showing the clock moves nothing. */
   margin: -0.4rem 0;
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.35rem;
-  background: var(--raised);
 }
 #pause .icon { width: 1rem; height: 1rem; }
 
@@ -273,7 +301,7 @@ main {
   background: none;
   font-weight: 600;
 }
-#actions #hint, #tutorial_buttons #tutorial_next { background: var(--text); color: var(--bg); }
+#actions #hint, #tutorial_buttons #tutorial_next, dialog #start_tutorial { background: var(--text); color: var(--bg); }
 
 #score {
   grid-area: score;
@@ -301,8 +329,7 @@ summary:hover { color: var(--accent); }
 
 #tutorial_intro { grid-template: 'title dots' 'prompt prompt' / 1fr auto; }
 #tutorial_title { grid-area: title; font-size: 1.4rem; line-height: 1.25; }
-/* Room for the longest prompt, so that a new one doesn't move the cards. */
-#tutorial_prompt { grid-area: prompt; min-height: 2.8em; margin-top: 0.2rem; font-size: 0.95rem; }
+#tutorial_prompt { grid-area: prompt; margin-top: 0.2rem; font-size: 0.95rem; }
 #tutorial_stage { --board-height: 100svh - 20.5rem; }
 
 /* Two rows of cards take the place of the board's three. */
@@ -321,11 +348,9 @@ summary:hover { color: var(--accent); }
 #tutorial_table tbody th { text-transform: capitalize; }
 #tutorial_table td:last-child { font-weight: 600; }
 #tutorial_feedback { min-height: 1.4em; margin: 0.4rem 0; }
-#tutorial_buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; min-height: 2.6rem; }
+#tutorial_buttons { display: grid; min-height: 2.6rem; }
 #tutorial_dots { grid-area: dots; display: flex; gap: 0.4rem; }
 #tutorial_dots span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
-/* A gap before the full boards. */
-#tutorial_dots .new-part { margin-left: 0.4rem; }
 
 dialog {
   max-width: min(30rem, 100vw - 2rem);
@@ -338,27 +363,31 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog h2 { font-size: 1.25rem; }
 dialog p { margin: 0.6rem 0; }
-dialog form { margin-top: 1rem; text-align: right; }
+dialog form { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.example { margin-top: 0.9rem; }
+.example p { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
 
 @media (min-width: 48rem) {
   :root {
     --panel: 15rem;
     --panel-gap: 2rem;
     --board-width: min(100cqw, 62rem) - var(--panel) - var(--panel-gap);
-    --board-height: 100svh - 6.2rem;
+    --board-height: 100svh - 9.8rem;
   }
 
   body { padding: 1.5rem; }
 
   #game { width: fit-content; max-width: none; }
 
-  header { column-gap: 1.25rem; margin-bottom: 1.25rem; font-size: 1rem; }
+  #home { position: static; margin-bottom: 0.5rem; }
+  header { margin-bottom: 1rem; padding: 0; font-size: 1rem; }
   h1 { font-size: 1.25rem; }
   .site-name { display: inline; }
 
   main {
     grid-template:
       'board modes' auto
+      'board options' auto
       'board status' auto
       'board actions' auto
       'board score' auto
@@ -369,8 +398,9 @@ dialog form { margin-top: 1rem; text-align: right; }
 
   #status {
     grid-template: 'goal goal' 'progress clock' 'message message' / 1fr auto;
-    margin: 1.25rem 0;
+    margin: 1rem 0 1.25rem;
   }
+  #options { margin-top: 0.6rem; }
   #goal { font-size: 1.75rem; }
   /* Room for a two-line message, so that messages don't move the buttons. */
   #message { min-height: 2.8em; margin-top: 0.6rem; }
@@ -390,7 +420,7 @@ dialog form { margin-top: 1rem; text-align: right; }
 
   #tutorial_intro { grid-template: 'title' 'prompt' 'dots' / 1fr; margin: 1.25rem 0; }
   #tutorial_title { font-size: 1.75rem; }
-  #tutorial_prompt { min-height: 5.6em; }
+  #tutorial_dots { margin-top: 0.6rem; }
   #tutorial_stage { --board-height: inherit; }
   #tutorial_feedback { min-height: 2.8em; }
   #tutorial_panel { grid-row: actions / last_answer; margin: 0; }
@@ -400,6 +430,6 @@ dialog form { margin-top: 1rem; text-align: right; }
 
 /* These colors are replaced by the system's, which would hide what is selected. */
 @media (forced-colors: active) {
-  .card[aria-pressed='true'], #modes label:has(:checked), #settings :checked { outline: 3px solid Highlight; }
+  .card[aria-pressed='true'], #modes label:has(:checked), .switch:checked { outline: 3px solid Highlight; }
   :is(#pips, #tutorial_dots) .filled { background: CanvasText; forced-color-adjust: none; }
 }

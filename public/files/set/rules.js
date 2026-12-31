@@ -101,3 +101,15 @@ export function findAnswer(slots, goal, including = []) {
 
   return extend(including, 0);
 }
+
+/**
+ * Picks two cards to start a random answer with. For a bridge, they are one of its pairs. Returns
+ * their indexes, or none if there is no answer.
+ */
+export function findOpening(slots, goal) {
+  const cards = shuffle(slots.filter(Boolean));
+  const answer = findAnswer(cards, goal)?.map((i) => cards[i]);
+  if (!answer) return [];
+  const opening = goal === 'bridge' ? pairUp(answer).pairs[0] : answer.slice(0, 2);
+  return opening.map((card) => slots.indexOf(card));
+}

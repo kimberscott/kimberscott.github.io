@@ -16,27 +16,28 @@
       <pattern id="purple-stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4"/></pattern>
     </defs>
   </svg>
+  <a id="home" href="/" aria-label="Kim Scott, home"><span aria-hidden="true">←</span><span class="site-name"> Kim Scott</span></a>
   <div id="game">
     <header>
-      <a href="/" aria-label="Kim Scott, home"><span aria-hidden="true">←</span><span class="site-name"> Kim Scott</span></a>
       <h1>Trio game</h1>
-      <button id="how_to_play" class="plain">How to play</button>
-      <button id="restart" class="plain">New game</button>
+      <button id="restart">New game</button>
       <button id="settings_button" class="plain" popovertarget="settings" aria-label="Settings">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 4.8L10.5 1.9L13.5 1.9L13.8 4.8L15.8 5.7L18.1 3.8L20.2 5.9L18.3 8.2L19.2 10.2L22.1 10.5L22.1 13.5L19.2 13.8L18.3 15.8L20.2 18.1L18.1 20.2L15.8 18.3L13.8 19.2L13.5 22.1L10.5 22.1L10.2 19.2L8.2 18.3L5.9 20.2L3.8 18.1L5.7 15.8L4.8 13.8L1.9 13.5L1.9 10.5L4.8 10.2L5.7 8.2L3.8 5.9L5.9 3.8L8.2 5.7Z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
       <div id="settings" popover>
-        <label>Timer <input id="timer_toggle" type="checkbox" role="switch" autocomplete="off" checked></label>
+        <label>Timer <input id="timer_toggle" class="switch" type="checkbox" role="switch" autocomplete="off" checked></label>
       </div>
     </header>
     <main>
       <fieldset id="modes" aria-label="Look for">
-        <label><input type="radio" name="mode" value="tutorial" autocomplete="off">Tutorial</label>
         <label><input type="radio" name="mode" value="trio" autocomplete="off" checked>Trio</label>
         <label><input type="radio" name="mode" value="bridge" autocomplete="off">Bridge</label>
-        <label><input type="radio" name="mode" value="alternating" autocomplete="off">Alternate</label>
       </fieldset>
       <div id="play">
+        <div id="options">
+          <button id="how_to_play" class="plain"></button>
+          <label title="Start with two cards picked">Guided <input id="guided_toggle" class="switch" type="checkbox" role="switch" autocomplete="off"></label>
+        </div>
         <div id="status">
           <p id="goal" aria-live="polite"></p>
           <p id="progress"><span id="pips" aria-hidden="true"></span><span id="picked"></span></p>
@@ -65,10 +66,11 @@
         </details>
       </div>
       <div id="tutorial" hidden>
+        <button id="tutorial_exit" class="plain">← Back to the game</button>
         <div id="tutorial_intro">
-          <h2 id="tutorial_title"></h2>
+          <h2 id="tutorial_title">Finish the trio</h2>
           <p id="tutorial_dots" role="img"></p>
-          <p id="tutorial_prompt" aria-live="polite"></p>
+          <p id="tutorial_prompt">In a trio, each feature is all the same or all different. Which card goes with these two?</p>
         </div>
         <div id="tutorial_stage"></div>
         <div id="tutorial_panel">
@@ -77,23 +79,31 @@
             <tbody></tbody>
           </table>
           <p id="tutorial_feedback" role="status"></p>
-          <div id="tutorial_buttons">
-            <button id="tutorial_back">Back</button>
-            <button id="tutorial_next">Next</button>
-          </div>
+          <div id="tutorial_buttons"><button id="tutorial_next">Next</button></div>
         </div>
       </div>
     </main>
   </div>
+  <footer><a href="https://github.com/kimberscott/kimberscott.github.io/tree/main/public/files/set">Source code</a></footer>
   <dialog id="rules" aria-labelledby="rules_title">
-    <h2 id="rules_title">How to play</h2>
-    <p>In a <strong>trio</strong> (or "set") of three cards, each feature (number, color, shading
-      and shape) is either the same on all three cards or different on all three.</p>
-    <p>Any two cards have exactly one third card that completes a trio. A <strong>bridge</strong>
-      (or "hyperset") is four cards that split into two pairs, where both pairs need the
-      <em>same</em> third card. That card doesn't have to be on the board. For example:</p>
-    <div id="example"></div>
-    <form method="dialog"><button>Close</button></form>
+    <h2 id="rules_title"></h2>
+    <div data-mode="trio">
+      <p>Find three cards where each feature (number, color, shading and shape) is either the same on
+        all three or different on all three. That's a <strong>trio</strong> (or "set").</p>
+      <div class="example" data-example="trio"></div>
+      <div class="example" data-example="notTrio"></div>
+    </div>
+    <div data-mode="bridge">
+      <p>Any two cards have exactly one third card that completes a trio: three cards where each
+        feature is all the same or all different.</p>
+      <p>A <strong>bridge</strong> (or "hyperset") is four cards that split into two pairs, where both
+        pairs need the <em>same</em> third card. That card doesn't have to be on the board.</p>
+      <div class="example" data-example="bridge"></div>
+    </div>
+    <form method="dialog">
+      <button id="start_tutorial" data-mode="trio">Try the tutorial</button>
+      <button>Close</button>
+    </form>
   </dialog>
 </body>
 </html>
