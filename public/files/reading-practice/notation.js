@@ -8,7 +8,7 @@ import { EXCEPTIONS, SOUNDS } from './sounds.js';
 // point with a round line cap makes a dot.
 const RING = 'M0 -50a50 50 0 1 1 100 0a50 50 0 1 1 -100 0';
 const LETTERS = {
-  a: [100, `${RING}M100 -100V0`],
+  a: [84, 'M8 -82C22 -108 84 -108 84 -62V0M84 -58C36 -62 0 -52 0 -26C0 10 68 8 84 -26'],
   b: [100, `${RING}M0 -200V0`],
   c: [86, 'M85 -85A50 50 0 1 0 85 -15'],
   d: [100, `${RING}M100 -200V0`],

@@ -1,6 +1,6 @@
 # Words and sentences to review
 
-Written by `check.mjs` from `words.js` and `sentences.js`. To remove or change something, edit those files and run it again. **Sam** is swapped for any names the user adds.
+Written by `review.js` from `words.js` and `sentences.js`. To remove or change something, edit those files and run it again. **Sam** is swapped for any names the user adds.
 
 575 words and 499 sentences, grouped by the newest sound a child needs to read them. Words that break the rules, ticked separately: the (ticked at the start), is (ticked at the start), a, and (ticked at the start), was, has, his, to, of, do.
 
