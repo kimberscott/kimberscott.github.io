@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildDeck, cleanChoices } from '../../../public/files/set/deck.js';
-import colorClash from '../../../public/files/set/decks/color-clash.js';
+import stroop from '../../../public/files/set/decks/stroop.js';
 import { PLACE_BANK, WORD_BANK, bySlot, toList } from '../../../public/files/set/decks/word-bank.js';
 
 for (const [name, bank, parts] of [
@@ -16,11 +16,11 @@ for (const [name, bank, parts] of [
   });
 }
 
-test('Color Clash: every language has every color, and spells them differently', () => {
-  const [words, languages] = colorClash.attributes.map(({ pool }) => pool);
+test('Stroop-de-doop: every language has every color, and spells them differently', () => {
+  const [words, languages] = stroop.attributes.map(({ pool }) => pool);
   const wordsIn = Object.fromEntries(languages.map(({ id }) => {
     const table = words.map((word) =>
-      colorClash.wordList({ attributes: [{ values: [word] }, { values: [{ id }] }] }).rows[0].words[0]);
+      stroop.wordList({ attributes: [{ values: [word] }, { values: [{ id }] }] }).rows[0].words[0]);
     assert.ok(table.every(({ text }) => text));
     assert.equal(new Set(table.map(({ text }) => text)).size, words.length, id);
     // Words that don't use the Latin alphabet come with a romanization, and the others don't.
@@ -30,11 +30,11 @@ test('Color Clash: every language has every color, and spells them differently',
   assert.ok(Object.keys(wordsIn).length >= 9);
 });
 
-test('Color Clash: languages are tagged exactly when a spelling is shared', () => {
+test('Stroop-de-doop: languages are tagged exactly when a spelling is shared', () => {
   for (const [language, isTagged] of [[['en', 'es', 'de'], true], [['uk', 'fa', 'zh'], false], [['en', 'es', 'ht'], false]]) {
-    const built = buildDeck(colorClash, cleanChoices(colorClash, { language }));
+    const built = buildDeck(stroop, cleanChoices(stroop, { language }));
     for (const card of built.cards) {
-      assert.equal(colorClash.draw(card, { built }).includes('<small>'), isTagged, language.join());
+      assert.equal(stroop.draw(card, { built }).includes('<small>'), isTagged, language.join());
     }
   }
 });

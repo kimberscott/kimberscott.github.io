@@ -44,10 +44,10 @@ function needsTags({ attributes: [{ values: words }, { values: chosen }] }) {
 }
 
 export default {
-  id: 'color-clash',
-  name: 'Color Clash',
+  id: 'stroop',
+  name: 'Stroop-de-doop',
   blurb: 'Color words in different languages, printed in the wrong colors.',
-  tip: 'What a word means and the color of its ink are separate features, so “red” can be yellow! The word list shows what each word means.',
+  tip: 'What a word means and the color of its ink are separate features ("red" can be yellow). The word list shows what each word means.',
   goals: ['trio', 'bridge'],
   shape: 1,
   isDark: true,

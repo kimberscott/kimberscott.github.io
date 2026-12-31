@@ -118,7 +118,7 @@ function render() {
 function renderIntro() {
   const { deck, varying } = built;
   title.textContent = 'Meet the cards';
-  setText(prompt, `Each card has ${varying.length} features. ${deck.tip}`);
+  setText(prompt, `Each card has ${varying.length} features. ${deck.tip}`.trim());
   showCards(drawKey(built, { bars: getOptions().bars }));
   table.hidden = true;
 }

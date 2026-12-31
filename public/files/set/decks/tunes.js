@@ -52,7 +52,7 @@ const LINES = { low: 80, middle: 50, high: 20 };
 export default {
   id: 'tunes',
   name: 'Tiny Tunes',
-  blurb: 'Three-note tunes. The cards look alike, so you have to listen.',
+  blurb: 'Three-note tunes (listen and remember - the cards look identical)',
   tip: 'Press ▶ to hear a tune, as often as you like. These pictures show what to listen for, but the cards in the game keep them hidden.',
   goals: ['trio', 'bridge'],
   shape: 1,

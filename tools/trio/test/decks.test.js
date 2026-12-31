@@ -11,7 +11,7 @@ const CASES = [
   ...DECKS.map((deck) => [deck.name, deck, {}]),
   ['Monsters with 5 features', 'monsters', { arms: ALL_ARMS }],
   ['Monsters with 6 features', 'monsters', { arms: ALL_ARMS, belly: ALL_BELLIES }],
-  ['Color Clash in other alphabets', 'color-clash', { language: ['uk', 'fa', 'zh'] }],
+  ['Stroop-de-doop in other alphabets', 'stroop', { language: ['uk', 'fa', 'zh'] }],
   ['Dictionary with gaps', 'dictionary', { first: ['c', 'd', 't'], last: ['t', 'r', 'n'] }],
 ];
 

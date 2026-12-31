@@ -19,7 +19,7 @@ export function planLessons({ deck, varying }) {
     .filter(({ differences: count, table }, i, all) =>
       table !== 'hidden' || all.findIndex((other) => other.differences === count) === i);
   return [
-    ...(deck.tip ? [{ kind: 'intro' }] : []),
+    ...(deck.tip === undefined ? [] : [{ kind: 'intro' }]),
     ...rounds.map((round) => ({ kind: 'round', ...round })),
   ];
 }

@@ -7,8 +7,10 @@ The game is in `public/files/set/` and is served at `/files/set/setgame.html`. I
 With the Node version in `.nvmrc`:
 
 ```
-node --test --test-concurrency=4 'tools/trio/test/*.test.js'
+npm test
 ```
+
+Pull requests and deploys run this too.
 
 This plays every deck to the end in every mode using hints, with guided mode on and off, checks the rules and explanations against slower versions of the same rules, and checks the tutorial's puzzles. It does the same for several hundred decks of the kind that players can make.
 

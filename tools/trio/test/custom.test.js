@@ -31,7 +31,7 @@ for (const deck of DECKS) {
 
 test('bad addresses fall back to what the deck starts with', () => {
   for (const search of [
-    '', '?deck=nope', '?deck=monsters&eyes=9.9.9&color=', '?deck=color-clash&word=red.red.blue',
+    '', '?deck=nope', '?deck=monsters&eyes=9.9.9&color=', '?deck=stroop&word=red.red.blue',
     '?deck=signals&color=blue.black', '?deck=dictionary&own=<b>,zzz&first=',
   ]) {
     const { deck, choices } = fromQuery(search);

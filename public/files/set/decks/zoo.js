@@ -10,7 +10,7 @@ export default {
   id: 'zoo',
   name: 'Bear, Bread, Beach',
   blurb: 'Animals, foods and places, with three first letters and three lengths.',
-  tip: 'Nothing on a card says whether it is an animal, a food or a place. You have to know! Counting letters helps too.',
+  tip: '',
   goals: ['trio', 'bridge'],
   shape: 4 / 3,
   hasColor: true,

@@ -11,8 +11,8 @@ const COLORS = [
 export default {
   id: 'signals',
   name: 'Signals',
-  blurb: 'Four directions, four colors, four numbers of dots, and groups of four.',
-  tip: 'This deck has its own rule. A quartet is four cards where each feature is all the same, all different, or two of one and two of another.',
+  blurb: 'Four directions, four colors, four numbers of dots.',
+  tip: 'This deck has its own rule. A quartet is four cards where each feature is all the same, all different, OR two of one and two of another.',
   goals: ['quartet'],
   shape: 1,
   hasColor: true,

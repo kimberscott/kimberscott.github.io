@@ -9,7 +9,8 @@
 //   say(card)              what to call each attribute aloud, by attribute id
 //                          (or describe(card), for the whole card)
 // and optionally:
-//   tip                    advice for the start of the tutorial, which then also shows the features
+//   tip                    advice for the start of the tutorial, which then also shows the features. It
+//                          can be empty, to show the features without any advice.
 //   title(card)            what to call a card aloud before its attributes
 //   lookUp(values, choices)  extra details for a card, or null if there is no such card
 //   startingCards          how many cards to deal, instead of working it out
