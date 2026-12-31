@@ -17,31 +17,22 @@ const RESUME_ICON = 'M8 5v14l11-7z';
 
 // The examples in the rules, by the name in their `data-example`.
 const EXAMPLES = {
-  trio: {
-    goal: 'trio',
-    cards: [
-      { number: 1, color: 'red', texture: 'striped', shape: 'oval' },
-      { number: 2, color: 'green', texture: 'striped', shape: 'oval' },
-      { number: 3, color: 'purple', texture: 'striped', shape: 'oval' },
-    ],
-  },
-  notTrio: {
-    goal: 'trio',
-    cards: [
-      { number: 2, color: 'red', texture: 'solid', shape: 'diamond' },
-      { number: 2, color: 'red', texture: 'solid', shape: 'squiggle' },
-      { number: 2, color: 'green', texture: 'solid', shape: 'oval' },
-    ],
-  },
-  bridge: {
-    goal: 'bridge',
-    cards: [
-      { number: 1, color: 'red', texture: 'solid', shape: 'oval' },
-      { number: 2, color: 'red', texture: 'solid', shape: 'oval' },
-      { number: 3, color: 'red', texture: 'striped', shape: 'oval' },
-      { number: 3, color: 'red', texture: 'open', shape: 'oval' },
-    ],
-  },
+  trio: [
+    { number: 1, color: 'red', texture: 'striped', shape: 'oval' },
+    { number: 2, color: 'green', texture: 'striped', shape: 'oval' },
+    { number: 3, color: 'purple', texture: 'striped', shape: 'oval' },
+  ],
+  notTrio: [
+    { number: 2, color: 'red', texture: 'solid', shape: 'diamond' },
+    { number: 2, color: 'red', texture: 'solid', shape: 'squiggle' },
+    { number: 2, color: 'green', texture: 'solid', shape: 'oval' },
+  ],
+  bridge: [
+    { number: 1, color: 'red', texture: 'solid', shape: 'oval' },
+    { number: 2, color: 'red', texture: 'solid', shape: 'oval' },
+    { number: 3, color: 'red', texture: 'striped', shape: 'oval' },
+    { number: 3, color: 'red', texture: 'open', shape: 'oval' },
+  ],
 };
 
 const play = document.querySelector('#play');
@@ -91,7 +82,7 @@ let hints;
 let misses;
 let over;
 let note;
-// The answer to explain, as { title, goal, cards }, or null.
+// The answer to explain, as { title, cards }, or null.
 let explained;
 // Set after a wrong answer, while the player has to wait.
 let timeout;
@@ -105,6 +96,7 @@ function startGame() {
   timeout = undefined;
   hidden = false;
   paused = false;
+  inTutorial = false;
   stopwatch.reset();
   clearBoard();
   deck = shuffle(createDeck());
@@ -129,7 +121,6 @@ function closeTutorial() {
 
 /** Starts looking for the mode's goal, on whatever board is showing. */
 function startMode() {
-  inTutorial = false;
   explained = null;
   note = startRound();
   render();
@@ -165,7 +156,7 @@ function toggleCard(index) {
 function checkAnswer() {
   const chosen = [...selected];
   const cards = chosen.map((i) => slots[i]);
-  explained = { title: 'Last answer', goal: mode, cards };
+  explained = { title: 'Last answer', cards };
 
   if (GOALS[mode].isAnswer(cards)) {
     found[mode]++;
@@ -185,7 +176,7 @@ function hideCards() {
   timeout = setTimeout(() => {
     timeout = undefined;
     hidden = false;
-    note = '';
+    note = checkBoard();
     render();
   }, TIMEOUT_MS);
   render();
@@ -215,7 +206,7 @@ function dealMore() {
   fillGaps(cards);
   slots.push(...cards);
   while (slots.length % ROWS !== 0) slots.push(null);
-  if (hint && !hint.answer) hint = null;
+  if (!hint?.answer) hint = null;
   note = needsOpening() ? startRound() : checkBoard();
   render();
 }
@@ -242,7 +233,7 @@ function giveHint() {
       note = `Hint: ${revealed.size} of the ${answer.length} cards in a ${mode}.`;
     } else {
       note = `Hint: here's a whole ${mode}.`;
-      explained = { title: 'Hint', goal: mode, cards: answer.map((i) => slots[i]) };
+      explained = { title: 'Hint', cards: answer.map((i) => slots[i]) };
     }
   }
   render();
@@ -266,13 +257,13 @@ function render() {
   board.inert = paused;
 
   setText(goalText, over ? 'Game over' : `${given.length ? 'Finish the' : 'Find a'} ${mode}`);
-  renderProgress(GOALS[mode].size);
+  renderProgress();
   setText(message, paused ? 'Paused' : note);
 
   lastAnswer.hidden = !explained;
   if (explained) {
     setText(lastAnswerTitle, explained.title);
-    lastAnswerContent.replaceChildren(...explainAnswer(explained.goal, explained.cards));
+    lastAnswerContent.replaceChildren(...explainAnswer(mode, explained.cards));
   }
 
   for (const [name, output] of Object.entries(counts)) {
@@ -306,7 +297,8 @@ function renderState(card, isSelected, isHinted) {
   button.ariaLabel = `${describe(card)}${isHinted ? ' (hint)' : ''}`;
 }
 
-function renderProgress(size) {
+function renderProgress() {
+  const { size } = GOALS[mode];
   progress.hidden = over;
   setText(picked, `${selected.size} of ${size} picked`);
   drawMarks(pips, selected.size, size);
@@ -340,7 +332,7 @@ pauseButton.addEventListener('click', () => {
 });
 setInterval(renderTime, 250);
 for (const element of document.querySelectorAll('[data-example]')) {
-  const { goal, cards } = EXAMPLES[element.dataset.example];
-  element.append(...explainAnswer(goal, cards));
+  const goal = element.closest('[data-mode]').dataset.mode;
+  element.append(...explainAnswer(goal, EXAMPLES[element.dataset.example]));
 }
 startGame();

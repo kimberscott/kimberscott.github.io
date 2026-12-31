@@ -56,7 +56,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 /* On a phone, this shares a line with the header, which leaves room for it. */
 #home { position: absolute; line-height: 1.8rem; }
 #home, footer a { width: fit-content; color: var(--accent); text-decoration: none; }
-:is(#home, footer a):hover { text-decoration: underline; }
+:is(#home, footer a, #how_to_play):hover { text-decoration: underline; }
 .site-name { display: none; }
 
 footer { margin-top: auto; padding-top: 0.75rem; text-align: right; font-size: 0.9rem; }
@@ -110,8 +110,9 @@ h1 { font-size: 1.05rem; }
     margin: 0.3rem 0;
   }
 }
-#settings label { display: flex; align-items: center; gap: 1.5rem; cursor: pointer; }
+#settings label { gap: 1.5rem; }
 
+label:has(.switch) { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .switch {
   appearance: none;
   width: 2.2rem;
@@ -174,8 +175,6 @@ main {
   font-size: 0.9rem;
 }
 #how_to_play { color: var(--accent); }
-#how_to_play:hover { text-decoration: underline; }
-#options label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 
 #tutorial_exit { grid-area: modes; justify-self: start; font-size: 0.9rem; }
 
@@ -204,7 +203,7 @@ main {
 
 #board, #tutorial_stage { grid-area: board; }
 
-.board, .lesson-row {
+#board, .lesson-row {
   --card-width: min(
     8rem,
     (var(--board-width) - (var(--columns) - 1) * var(--gap)) / var(--columns),
@@ -216,7 +215,7 @@ main {
   gap: var(--gap);
   justify-content: center;
 }
-.board {
+#board {
   --card-height: (var(--board-height) - 2 * var(--gap)) / 3;
   grid-template-rows: repeat(3, auto);
   align-content: start;
@@ -315,7 +314,8 @@ main {
 }
 
 #last_answer { grid-area: last_answer; margin-top: 0.75rem; color: var(--muted); font-size: 0.9rem; }
-#last_answer p { margin-top: 0.4rem; text-wrap: pretty; }
+/* The text under an explained answer. */
+:is(#last_answer, .example) p { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; text-wrap: pretty; }
 summary { width: fit-content; cursor: pointer; }
 summary:hover { color: var(--accent); }
 #last_answer_content { padding-top: 0.5rem; }
@@ -365,7 +365,6 @@ dialog h2 { font-size: 1.25rem; }
 dialog p { margin: 0.6rem 0; }
 dialog form { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .example { margin-top: 0.9rem; }
-.example p { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
 
 @media (min-width: 48rem) {
   :root {

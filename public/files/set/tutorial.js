@@ -126,14 +126,12 @@ function showCards(...rows) {
 function choiceButton(card) {
   const button = createElement('button', {});
   drawCard(button, card);
-  if (tried.has(card) || (solved && card !== puzzle.third)) ruleOut(button);
+  if (tried.has(card) || (solved && card !== puzzle.third)) {
+    button.classList.add('ruled-out');
+    button.ariaLabel += ' (ruled out)';
+  }
   button.addEventListener('click', () => choose(card));
   return button;
-}
-
-function ruleOut(button) {
-  button.classList.add('ruled-out');
-  button.ariaLabel += ' (ruled out)';
 }
 
 function tableRow(name, shown) {

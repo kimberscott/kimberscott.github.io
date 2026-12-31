@@ -32,7 +32,7 @@ export function compareCards(cards) {
 }
 
 /** Three cards are a trio if each attribute is all the same or all different. */
-export function isTrio(cards) {
+function isTrio(cards) {
   return compareCards(cards).every(({ values }) => values.size !== 2);
 }
 
@@ -73,13 +73,14 @@ export function pairUp([a, b, c, d]) {
   );
 }
 
-export function isBridge(cards) {
+function isBridge(cards) {
   return pairUp(cards).mismatches.length === 0;
 }
 
+// `opening` picks two cards of an answer to start it with. For a bridge, they are one of its pairs.
 export const GOALS = {
-  trio: { size: 3, isAnswer: isTrio },
-  bridge: { size: 4, isAnswer: isBridge },
+  trio: { size: 3, isAnswer: isTrio, opening: (cards) => cards.slice(0, 2) },
+  bridge: { size: 4, isAnswer: isBridge, opening: (cards) => pairUp(cards).pairs[0] },
 };
 
 /**
@@ -102,14 +103,9 @@ export function findAnswer(slots, goal, including = []) {
   return extend(including, 0);
 }
 
-/**
- * Picks two cards to start a random answer with. For a bridge, they are one of its pairs. Returns
- * their indexes, or none if there is no answer.
- */
+/** The indexes of two cards that start a random answer, or none if there is no answer. */
 export function findOpening(slots, goal) {
   const cards = shuffle(slots.filter(Boolean));
   const answer = findAnswer(cards, goal)?.map((i) => cards[i]);
-  if (!answer) return [];
-  const opening = goal === 'bridge' ? pairUp(answer).pairs[0] : answer.slice(0, 2);
-  return opening.map((card) => slots.indexOf(card));
+  return answer ? GOALS[goal].opening(answer).map((card) => slots.indexOf(card)) : [];
 }
