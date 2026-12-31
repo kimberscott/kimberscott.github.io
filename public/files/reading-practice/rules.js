@@ -1,4 +1,6 @@
+import { DEFAULT_NAME } from './sentences.js';
 import { EXCEPTIONS, SOUNDS, soundKey, UNTAUGHT_VOWELS } from './sounds.js';
+import { WORDS } from './words.js';
 
 // Decides which words and sentences suit a child, given the child's `can`:
 //   known       Set of the soundKeys the child has been taught
@@ -9,7 +11,19 @@ import { EXCEPTIONS, SOUNDS, soundKey, UNTAUGHT_VOWELS } from './sounds.js';
 //   quick       'yes', 'fewer' or 'no': words starting with a quick sound
 //   length      most words in a sentence
 
-const taught = (sounds, [letters, sound]) =>
+// A child with nothing ruled out except by the sounds and exceptions they know.
+export const NO_LIMITS = {
+  names: [],
+  skip: [],
+  blendStart: true,
+  blendEnd: true,
+  commas: true,
+  questions: true,
+  quick: 'yes',
+  length: Infinity,
+};
+
+export const taught = (sounds, [letters, sound]) =>
   sounds.find((s) => s.letters === letters && s.sound === sound);
 
 // A blend is two or more consonant sounds together at the start or end of a
@@ -58,13 +72,13 @@ export function parseSentence(text) {
 }
 
 // Names that can fill {name}: the user's, and the default when it can be read.
-export function namesFor(can, words, defaultName, sounds = SOUNDS) {
-  const readable = !wordProblems(defaultName, words[defaultName], can, sounds).length;
-  const added = can.names.some((name) => name.toLowerCase() === defaultName);
-  return readable && !added ? [...can.names, defaultName] : can.names;
+export function namesFor(can) {
+  const readable = !wordProblems(DEFAULT_NAME, WORDS[DEFAULT_NAME], can).length;
+  const added = can.names.some((name) => name.toLowerCase() === DEFAULT_NAME);
+  return readable && !added ? [...can.names, DEFAULT_NAME] : can.names;
 }
 
-export function sentenceProblems(text, can, words, defaultName, sounds = SOUNDS) {
+export function sentenceProblems(text, can) {
   const tokens = parseSentence(text);
   const problems = [];
   if (tokens.length > can.length) problems.push('too long');
@@ -73,18 +87,18 @@ export function sentenceProblems(text, can, words, defaultName, sounds = SOUNDS)
   let quickStarts = 0;
   for (const { word } of tokens) {
     if (word === '{name}') {
-      if (!namesFor(can, words, defaultName, sounds).length) problems.push('needs a name');
+      if (!namesFor(can).length) problems.push('needs a name');
       continue;
     }
-    problems.push(...wordProblems(word, words[word], can, sounds).map((p) => `${word}: ${p}`));
-    if (words[word] && wordFacts(words[word], sounds).quickStart) quickStarts++;
+    problems.push(...wordProblems(word, WORDS[word], can).map((p) => `${word}: ${p}`));
+    if (WORDS[word] && wordFacts(WORDS[word]).quickStart) quickStarts++;
   }
   if (can.quick === 'fewer' && quickStarts > 1) problems.push('has several quick starts');
   return problems;
 }
 
 // How many words in the sentence use the sound.
-export function countSound(text, key, words) {
+export function countSound(text, key) {
   return parseSentence(text)
-    .filter(({ word }) => words[word] && wordFacts(words[word]).keys.has(key)).length;
+    .filter(({ word }) => WORDS[word] && wordFacts(WORDS[word]).keys.has(key)).length;
 }

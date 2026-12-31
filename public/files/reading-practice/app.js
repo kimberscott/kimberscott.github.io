@@ -1,5 +1,5 @@
 import { drawWord } from './notation.js';
-import { countSound, namesFor, parseSentence, sentenceProblems, wordFacts, wordProblems } from './rules.js';
+import { countSound, namesFor, NO_LIMITS, parseSentence, sentenceProblems, wordFacts, wordProblems } from './rules.js';
 import { DEFAULT_NAME, SENTENCES } from './sentences.js';
 import { EXCEPTIONS, KNOWN_AT_START, SOUNDS, soundKey } from './sounds.js';
 import { WORDS } from './words.js';
@@ -83,7 +83,9 @@ function shuffle(list) {
 // Shuffled, with those using the featured sound most coming first.
 function featuredFirst(list, count) {
   const mixed = shuffle(list);
-  return settings.feature ? mixed.sort((a, b) => count(b) - count(a)) : mixed;
+  if (!settings.feature) return mixed;
+  const counts = new Map(mixed.map((item) => [item, count(item)]));
+  return mixed.sort((a, b) => counts.get(b) - counts.get(a));
 }
 
 function availableWords() {
@@ -93,45 +95,41 @@ function availableWords() {
 
 function availableSentences() {
   const child = can();
-  return SENTENCES.filter((text) => !sentenceProblems(text, child, WORDS, DEFAULT_NAME).length);
+  return SENTENCES.filter((text) => !sentenceProblems(text, child).length);
 }
 
-const sentencePool = () => featuredFirst(
-  availableSentences().filter((text) => !removed.has(text) && !sentences.some((s) => s.text === text)),
-  (text) => countSound(text, settings.feature, WORDS),
+const sentencePool = (available = availableSentences()) => featuredFirst(
+  available.filter((text) => !removed.has(text) && !sentences.some((s) => s.text === text)),
+  (text) => countSound(text, settings.feature),
 );
+const sentenceTarget = () => settings.count - gap;
 
 function withName(text) {
-  return { text, name: text.includes('{name}') ? shuffle(namesFor(can(), WORDS, DEFAULT_NAME))[0] : null };
+  return { text, name: text.includes('{name}') ? shuffle(namesFor(can()))[0] : null };
 }
 
 // Keeps what still fits the settings, then fills up or trims to the count.
 function refresh() {
   const okWords = availableWords();
-  words = words.filter((word) => okWords.includes(word));
-  let quickLeft = Infinity;
-  const isQuick = (word) => wordFacts(WORDS[word]).quickStart;
-  if (settings.quick === 'fewer') {
-    quickLeft = Math.floor(settings.wordCount / 4);
-    words = words.filter((word) => !isQuick(word) || quickLeft-- > 0);
-  }
-  const pool = featuredFirst(okWords.filter((word) => !words.includes(word)),
+  const kept = words.filter((word) => okWords.includes(word));
+  const pool = featuredFirst(okWords.filter((word) => !kept.includes(word)),
     (word) => Number(wordFacts(WORDS[word]).keys.has(settings.feature)));
-  for (const word of pool) {
+  const quickLimit = settings.quick === 'fewer' ? Math.floor(settings.wordCount / 4) : Infinity;
+  let quickStarts = 0;
+  words = [];
+  for (const word of [...kept, ...pool]) {
     if (words.length >= settings.wordCount) break;
-    if (isQuick(word) && quickLeft-- <= 0) continue;
+    if (wordFacts(WORDS[word]).quickStart && ++quickStarts > quickLimit) continue;
     words.push(word);
   }
-  words.length = Math.min(words.length, settings.wordCount);
 
   const okSentences = availableSentences();
-  const okNames = namesFor(can(), WORDS, DEFAULT_NAME);
+  const okNames = namesFor(can());
   sentences = sentences
     .filter((s) => okSentences.includes(s.text))
     .map((s) => (s.name && !okNames.includes(s.name) ? withName(s.text) : s));
-  const target = Math.max(0, settings.count - gap);
-  sentences.push(...sentencePool().slice(0, Math.max(0, target - sentences.length)).map(withName));
-  sentences.length = Math.min(sentences.length, target);
+  sentences = [...sentences, ...sentencePool(okSentences).slice(0, sentenceTarget()).map(withName)]
+    .slice(0, sentenceTarget());
   showResults();
 }
 
@@ -155,12 +153,8 @@ function element(tag, props = {}, ...children) {
   return node;
 }
 
-function drawing(label, html, className = '') {
-  const node = element('div', { className, innerHTML: html });
-  node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', label);
-  return node;
-}
+const drawing = (ariaLabel, innerHTML, className = '') =>
+  element('div', { role: 'img', ariaLabel, innerHTML, className });
 
 function showResults() {
   $('#results').dataset.size = settings.size;
@@ -173,10 +167,9 @@ function showResults() {
     const html = parseSentence(sentence.text).map(({ word, mark }) => (word === '{name}'
       ? drawWord(shown(sentence.name), sentence.name === DEFAULT_NAME ? WORDS[DEFAULT_NAME] : null, mark)
       : drawWord(word, WORDS[word], mark))).join('');
-    const swap = element('button', { type: 'button', textContent: 'Swap', onclick: () => swapSentence(i) });
-    const remove = element('button', { type: 'button', textContent: 'Remove', onclick: () => removeSentence(i) });
-    swap.setAttribute('aria-label', `Swap: ${label}`);
-    remove.setAttribute('aria-label', `Remove: ${label}`);
+    const tool = (name, onclick) => element('button', { type: 'button', textContent: name, ariaLabel: `${name}: ${label}`, onclick });
+    const swap = tool('Swap', () => swapSentence(i));
+    const remove = tool('Remove', () => removeSentence(i));
     return element('li', {}, drawing(label, html, 'text'), element('div', { className: 'tools' }, swap, remove));
   }));
 
@@ -186,7 +179,7 @@ function showResults() {
   }
   const notes = [];
   if (words.length < settings.wordCount) notes.push(`${words.length} of ${settings.wordCount} words`);
-  const target = settings.count - gap;
+  const target = sentenceTarget();
   if (sentences.length < target) notes.push(`${sentences.length} of ${target} sentences`);
   say(notes.length ? `Only ${notes.join(' and ')} fit these settings.` : '');
 }
@@ -228,31 +221,35 @@ function swapSentence(i) {
 
 let editingOrder = false;
 
+// A tick box for one item in settings[key], which keeps the order of `all`.
+function tickBox(key, all, item, onTick) {
+  return element('input', {
+    type: 'checkbox',
+    checked: settings[key].includes(item),
+    onchange: ({ target }) => {
+      settings[key] = all.filter((x) => (x === item ? target.checked : settings[key].includes(x)));
+      onTick();
+    },
+  });
+}
+
 function showSounds() {
   $('#sounds').classList.toggle('editing', editingOrder);
   $('#edit-order').setAttribute('aria-pressed', editingOrder);
   $('#edit-order').textContent = editingOrder ? 'Done' : 'Change the order';
   $('#sounds').replaceChildren(...settings.order.map((sound, i) => {
     const { label, example } = soundFor(sound);
-    const box = element('input', {
-      type: 'checkbox',
-      checked: settings.known.includes(sound),
-      onchange: () => {
-        settings.known = settings.order.filter((s) => (s === sound ? box.checked : settings.known.includes(s)));
-        soundsChanged();
-      },
-    });
+    const box = tickBox('known', settings.order, sound, soundsChanged);
     const item = element('li', {}, element('label', {}, box, element('b', { textContent: label }), element('small', { textContent: example })));
     if (editingOrder) {
       for (const [step, arrow, way] of [[-1, '↑', 'earlier'], [1, '↓', 'later']]) {
-        const button = element('button', {
+        item.append(element('button', {
           type: 'button',
           textContent: arrow,
+          ariaLabel: `Move ${label} ${way}`,
           disabled: !settings.order[i + step],
           onclick: () => moveSound(i, step),
-        });
-        button.setAttribute('aria-label', `Move ${label} ${way}`);
-        item.append(button);
+        }));
       }
     }
     return item;
@@ -262,8 +259,6 @@ function showSounds() {
     new Option('choose…', ''),
     ...settings.order.map(optionFor),
   );
-
-  showFeature();
 }
 
 function moveSound(i, step) {
@@ -271,6 +266,7 @@ function moveSound(i, step) {
   settings.order.splice(i + step, 0, sound);
   save();
   showSounds();
+  showFeature();
   const buttons = [...$('#sounds').children[i + step].querySelectorAll('button')];
   const sameWay = buttons[step < 0 ? 0 : 1];
   (sameWay.disabled ? buttons.find((b) => !b.disabled) : sameWay).focus();
@@ -300,6 +296,7 @@ function showList(key, list, input, describe) {
     const button = element('button', {
       type: 'button',
       textContent: `${word} ×`,
+      ariaLabel: describe(word),
       onclick: () => {
         settings[key] = settings[key].filter((w) => w !== word);
         save();
@@ -308,7 +305,6 @@ function showList(key, list, input, describe) {
         $(input).focus();
       },
     });
-    button.setAttribute('aria-label', describe(word));
     return element('li', {}, button);
   }));
 }
@@ -354,18 +350,12 @@ function onEnter(input, action) {
 
 // Offers only exceptions whose other sounds are ticked.
 function showExceptions() {
-  const ticked = { ...can(), exceptions: new Set(Object.keys(EXCEPTIONS)), skip: [], quick: 'yes' };
+  const ticked = { ...NO_LIMITS, known: new Set(settings.known), exceptions: new Set(Object.keys(EXCEPTIONS)) };
   const needsMet = (word) => !wordProblems(word, WORDS[word], ticked).length;
   $('#exceptions').replaceChildren(...Object.keys(EXCEPTIONS).filter(needsMet).map((word) => {
-    const box = element('input', {
-      type: 'checkbox',
-      checked: settings.exceptions.includes(word),
-      onchange: () => {
-        settings.exceptions = Object.keys(EXCEPTIONS)
-          .filter((w) => (w === word ? box.checked : settings.exceptions.includes(w)));
-        save();
-        refresh();
-      },
+    const box = tickBox('exceptions', Object.keys(EXCEPTIONS), word, () => {
+      save();
+      refresh();
     });
     return element('label', {}, box, word);
   }));
@@ -373,6 +363,7 @@ function showExceptions() {
 
 function showSettings() {
   showSounds();
+  showFeature();
   showLists();
   showExceptions();
   for (const input of document.querySelectorAll('[data-setting]')) {

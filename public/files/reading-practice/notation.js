@@ -1,3 +1,4 @@
+import { taught } from './rules.js';
 import { EXCEPTIONS, SOUNDS } from './sounds.js';
 
 // Draws words as SVG. Letters are drawn as pen strokes rather than set in a
@@ -101,7 +102,7 @@ const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)
 // an arrow without dots. If `word` starts with a capital, so does the drawing.
 export function drawWord(word, units, mark = '') {
   const pairs = units ?? [...word].map((char) => [char, undefined]);
-  const overline = EXCEPTIONS[units && word]?.line;
+  const overline = units && EXCEPTIONS[word]?.line;
   const lastSound = pairs.findLastIndex(([, sound]) => sound);
   // A repeated letter is drawn like the one before, not as a silent letter.
   const parts = pairs.map(([text, sound], i) =>
@@ -111,9 +112,10 @@ export function drawWord(word, units, mark = '') {
   let x = 0;
   const capital = word[0] !== word[0].toLowerCase();
   parts.forEach(([text, sound], i) => {
-    const taught = SOUNDS.find((s) => s.letters === text && s.sound === sound);
+    const known = taught(SOUNDS, [text, sound]);
+    const lined = known?.line || i === overline;
     let drawn = capital && i === 0 ? text.toUpperCase() : text;
-    if (taught?.line) drawn = drawn.replace('i', 'ı');
+    if (lined) drawn = drawn.replace('i', 'ı');
     const scale = sound === null ? SMALL : 1;
     const start = x;
     for (const glyph of drawn in LETTERS ? [drawn] : drawn) {
@@ -130,11 +132,11 @@ export function drawWord(word, units, mark = '') {
     const end = x - TIGHT;
     x = end + GAP;
     const middle = (start + end) / 2;
-    if (taught?.line || i === overline) {
+    if (lined) {
       letters += `<path d="M${start + 8} -130H${end - 8}" stroke-width="${PEN - 2}"/>`;
     }
     if (sound) {
-      dots += taught?.quick && i < lastSound
+      dots += known?.quick && i < lastSound
         ? `<path class="solid" d="M${middle - 11} ${DOT_Y - 13}L${middle + 15} ${DOT_Y}L${middle - 11} ${DOT_Y + 13}Z"/>`
         : `<circle class="solid" cx="${middle}" cy="${DOT_Y}" r="9"/>`;
     }

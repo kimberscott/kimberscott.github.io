@@ -2,32 +2,28 @@
 // Run to rewrite REVIEW.md: node tools/reading-practice/review.js
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parseSentence, sentenceProblems, wordFacts, wordProblems } from '../../public/files/reading-practice/rules.js';
+import { NO_LIMITS, parseSentence, sentenceProblems, wordProblems } from '../../public/files/reading-practice/rules.js';
 import { DEFAULT_NAME, SENTENCES } from '../../public/files/reading-practice/sentences.js';
 import { EXCEPTIONS, KNOWN_AT_START, SOUNDS, soundKey } from '../../public/files/reading-practice/sounds.js';
 import { WORDS } from '../../public/files/reading-practice/words.js';
 
 // A child who has been taught the first `count` sounds, with everything else on.
-const child = (count) => ({
+export const child = (count, changes = {}) => ({
+  ...NO_LIMITS,
   known: new Set(SOUNDS.slice(0, count).map(soundKey)),
   exceptions: new Set(Object.keys(EXCEPTIONS)),
-  names: [],
-  skip: [],
-  blendStart: true,
-  blendEnd: true,
-  quick: 'yes',
-  commas: true,
-  questions: true,
-  length: 99,
+  ...changes,
 });
-const children = SOUNDS.map((_, i) => child(i + 1));
-const wordStage = (word) => children.findIndex((can) => !wordProblems(word, WORDS[word], can).length);
-const sentenceStage = (text) => children.findIndex((can) => !sentenceProblems(text, can, WORDS, DEFAULT_NAME).length);
 
-const hasBlend = (word) => {
-  const { blendStart, blendEnd } = wordFacts(WORDS[word]);
-  return !(word in EXCEPTIONS) && (blendStart || blendEnd);
-};
+// The first child who can read each word and sentence, counting from 0.
+const children = SOUNDS.map((_, i) => child(i + 1));
+const wordStages = new Map(Object.keys(WORDS).map((word) =>
+  [word, children.findIndex((can) => !wordProblems(word, WORDS[word], can).length)]));
+const sentenceStages = new Map(SENTENCES.map((text) =>
+  [text, children.findIndex((can) => !sentenceProblems(text, can).length)]));
+
+const noBlends = child(SOUNDS.length, { blendStart: false, blendEnd: false });
+const hasBlend = (word) => wordProblems(word, WORDS[word], noBlends).length > 0;
 
 // What has to be turned on, besides sounds, to see a sentence.
 function needs(text) {
@@ -42,10 +38,10 @@ const label = ({ label, example }) => `${label} (${example})`;
 export function stages() {
   const stage = (title, from, to) => {
     const within = (n) => n >= from && n <= to;
-    const sentences = SENTENCES.filter((text) => within(sentenceStage(text)));
+    const sentences = SENTENCES.filter((text) => within(sentenceStages.get(text)));
     return {
       title,
-      words: Object.keys(WORDS).filter((word) => !(word in EXCEPTIONS) && within(wordStage(word))),
+      words: Object.keys(WORDS).filter((word) => !(word in EXCEPTIONS) && within(wordStages.get(word))),
       sentences,
       easySentences: sentences.filter((text) => !needs(text).length),
     };

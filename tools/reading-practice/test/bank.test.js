@@ -2,30 +2,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { namesFor, sentenceProblems, wordProblems } from '../../../public/files/reading-practice/rules.js';
-import { DEFAULT_NAME, SENTENCES } from '../../../public/files/reading-practice/sentences.js';
+import { SENTENCES } from '../../../public/files/reading-practice/sentences.js';
 import { EXCEPTIONS, KNOWN_AT_START, SOUNDS, soundKey, UNTAUGHT_VOWELS } from '../../../public/files/reading-practice/sounds.js';
 import { WORDS } from '../../../public/files/reading-practice/words.js';
-import { makeReview, stages } from '../review.js';
+import { child, makeReview, stages } from '../review.js';
 
-const upTo = (count) => new Set(SOUNDS.slice(0, count).map(soundKey));
+const upTo = (count) => child(count).known;
 const standardExceptions = new Set(Object.keys(EXCEPTIONS).filter((word) => EXCEPTIONS[word].on));
-const can = (changes = {}) => ({
-  known: upTo(KNOWN_AT_START),
-  exceptions: standardExceptions,
-  names: [],
-  skip: [],
-  blendStart: false,
-  blendEnd: false,
-  quick: 'yes',
-  commas: true,
-  questions: true,
-  length: 99,
-  ...changes,
-});
-const wordFits = (word, child = can(), units = WORDS[word], sounds = SOUNDS) =>
-  wordProblems(word, units, child, sounds).length === 0;
-const fits = (text, child = can(), words = WORDS, sounds = SOUNDS) =>
-  sentenceProblems(text, child, words, DEFAULT_NAME, sounds).length === 0;
+const noBlends = { blendStart: false, blendEnd: false };
+const can = (changes = {}) => child(KNOWN_AT_START, { exceptions: standardExceptions, ...noBlends, ...changes });
+const wordFits = (word, reader = can(), units = WORDS[word], sounds = SOUNDS) =>
+  wordProblems(word, units, reader, sounds).length === 0;
+const fits = (text, reader = can()) => sentenceProblems(text, reader).length === 0;
 
 const everything = can({ known: upTo(SOUNDS.length) });
 const blends = { blendStart: true, blendEnd: true };
@@ -71,14 +59,14 @@ test('punctuation, length and names', () => {
   const noM = new Set(['s=s', 'a=a', 'd=d', 'i=i']);
   assert.ok(!fits('{name} is sad.', can({ known: noM })));
   assert.ok(fits('{name} is sad.', can({ known: noM, names: ['zoë'] })), 'names skip the sound rules');
-  assert.deepEqual(namesFor(can({ names: ['zoë'] }), WORDS, DEFAULT_NAME), ['zoë', 'sam']);
-  assert.deepEqual(namesFor(can({ names: ['Sam'] }), WORDS, DEFAULT_NAME), ['Sam'], 'an added Sam replaces the built-in one');
+  assert.deepEqual(namesFor(can({ names: ['zoë'] })), ['zoë', 'sam']);
+  assert.deepEqual(namesFor(can({ names: ['Sam'] })), ['Sam'], 'an added Sam replaces the built-in one');
 });
 
 test('skipped words', () => {
   assert.ok(!wordFits('meat', can({ skip: ['meat'] })) && wordFits('meet', can({ skip: ['meat'] })));
   assert.ok(!fits('is that meat?', can({ skip: ['meat'] })));
-  assert.deepEqual(namesFor(can({ skip: ['sam'] }), WORDS, DEFAULT_NAME), []);
+  assert.deepEqual(namesFor(can({ skip: ['sam'] })), []);
 });
 
 test('adding a sound needs only new data', () => {
@@ -101,10 +89,10 @@ test('every word is spelled and sounded with sounds in the list', () => {
 });
 
 test('every sentence fits a child who knows it all', () => {
-  const all = can({ known: upTo(SOUNDS.length), ...blends, exceptions: new Set(Object.keys(EXCEPTIONS)) });
+  const all = child(SOUNDS.length);
   assert.equal(new Set(SENTENCES).size, SENTENCES.length, 'no repeats');
   for (const text of SENTENCES) {
-    assert.deepEqual(sentenceProblems(text, all, WORDS, DEFAULT_NAME), [], text);
+    assert.deepEqual(sentenceProblems(text, all), [], text);
     assert.match(text, /^[^.?]+[.?]$/);
   }
 });
