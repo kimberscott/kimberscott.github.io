@@ -17,6 +17,7 @@
   --red: #e00000;
   --green: #007a1c;
   --purple: #9400d3;
+  --card-dark: light-dark(#23242c, #2d2f3a);
   --hint: #b85c00;
 
   --gap: clamp(0.3rem, 2vw, 0.65rem);
@@ -46,7 +47,7 @@ h1, h2, p { margin: 0; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
-:is(a, button, summary):focus-visible, label:has(:focus-visible) {
+:is(a, button, summary, select, textarea):focus-visible, label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -110,7 +111,17 @@ h1 { font-size: 1.05rem; }
     margin: 0.3rem 0;
   }
 }
-#settings label { gap: 1.5rem; }
+#settings label { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 2.6rem; }
+#settings a { display: block; padding: 0.3rem 0; color: var(--accent); }
+select, textarea {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+}
 
 label:has(.switch) { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .switch {
@@ -139,16 +150,17 @@ label:has(.switch) { display: flex; align-items: center; gap: 0.5rem; cursor: po
 /* These stand in for each other, and their contents are laid out as part of the page. */
 #play, #tutorial { display: contents; }
 
-main {
+#game main {
   position: relative;
   display: grid;
-  grid-template: 'modes' 'options' 'status' 'board' 'actions' 'last_answer' 'score' / minmax(0, 1fr);
+  grid-template: 'modes' 'options' 'status' 'board' 'actions' 'last_answer' 'score' 'word_list' / minmax(0, 1fr);
 }
 
 #modes {
   grid-area: modes;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin: 0;
   padding: 3px;
   border: 0;
@@ -203,44 +215,57 @@ main {
 
 #board, #tutorial_stage { grid-area: board; }
 
-#board, .lesson-row {
+/* board.js sets the rows, columns and gap of a board, so that the cards are as large as will fit. */
+#board, .lesson-row { display: grid; justify-content: center; }
+#board { align-content: start; }
+
+.lesson-row {
   --card-width: min(
     8rem,
     (var(--board-width) - (var(--columns) - 1) * var(--gap)) / var(--columns),
-    max(3.4rem, var(--card-height) * 2 / 3)
+    max(3.4rem, var(--card-height) * var(--ratio))
   );
-  display: grid;
   grid-auto-flow: column;
   grid-auto-columns: var(--card-width);
   gap: var(--gap);
-  justify-content: center;
 }
-#board {
-  --card-height: (var(--board-height) - 2 * var(--gap)) / 3;
-  grid-template-rows: repeat(3, auto);
-  align-content: start;
-}
-
-.card, .empty { aspect-ratio: 2 / 3; }
 
 .card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6%;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ratio);
   padding: 0;
   border: 1px solid var(--card-line);
-  border-radius: 8% / 5.5%;
+  border-radius: 8% / calc(8% * var(--ratio));
   background: var(--card);
+  color: var(--card-ink);
 }
-.card svg { width: 72%; overflow: visible; }
-.card path { stroke-width: 2; stroke-linejoin: round; }
+.card.dark { background: var(--card-dark); }
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+}
+.face svg { width: 88%; height: 88%; }
 .card:focus-visible { outline-color: var(--card-focus); outline-offset: -6px; }
+.card.dark:focus-visible { outline-color: #d9c2ff; }
+
+.listen {
+  width: 100%;
+  height: 2.3rem;
+  margin-top: 0.3rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--raised);
+}
 
 @media (hover: hover) {
-  :not(.blank) > button.card:not([aria-pressed='true'], .ruled-out):hover { background: var(--card-hover); }
+  button.card:not([aria-pressed='true'], .ruled-out, .dark, .blank *):hover { background: var(--card-hover); }
 }
 
 /* Card colors are part of the game, so states are shown around a card and never tint it. */
@@ -255,6 +280,7 @@ main {
   border: 3px dashed var(--hint);
   border-radius: inherit;
 }
+.hinted.dark[aria-pressed='false']::before { border-color: #ffa75e; }
 .hinted::after {
   content: '';
   position: absolute;
@@ -270,21 +296,7 @@ main {
 .leaving { position: absolute; z-index: 1; pointer-events: none; }
 
 .blank .card { cursor: default; opacity: 0.6; }
-.blank .card svg { visibility: hidden; }
-
-.red path { stroke: var(--red); fill: var(--red); }
-.green path { stroke: var(--green); fill: var(--green); }
-.purple path { stroke: var(--purple); fill: var(--purple); }
-.red.striped path { fill: url('#red-stripes'); }
-.green.striped path { fill: url('#green-stripes'); }
-.purple.striped path { fill: url('#purple-stripes'); }
-.card.open path { fill: none; }
-
-.patterns { position: absolute; width: 0; height: 0; }
-.patterns path { stroke-width: 1.5; }
-#red-stripes path { stroke: var(--red); }
-#green-stripes path { stroke: var(--green); }
-#purple-stripes path { stroke: var(--purple); }
+.blank .face { visibility: hidden; }
 
 #actions {
   grid-area: actions;
@@ -323,9 +335,12 @@ summary:hover { color: var(--accent); }
 .card-row { display: flex; align-items: center; gap: 0.25rem; }
 .card-row .card { flex: 0 1 3rem; min-width: 0; }
 .card-row .missing { border: 2px dashed var(--card-ink); }
+.card-row .missing.dark { border-color: var(--accent); }
 .pairings { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-/* Small enough for both pairs to fit side by side on a phone. */
-.pairings .card { flex-basis: 2.6rem; }
+/* A fixed size, because a row as wide as its contents would shrink the cards to nothing. */
+.pairings .card { flex: none; width: 2.6rem; }
+/* Cards wider than Shapes need more room to be read. */
+.pairings .card:has(.word, .clash) { width: 3.4rem; }
 
 #tutorial_intro { grid-template: 'title dots' 'prompt prompt' / 1fr auto; }
 #tutorial_title { grid-area: title; font-size: 1.4rem; line-height: 1.25; }
@@ -338,19 +353,54 @@ summary:hover { color: var(--accent); }
   --card-height: (var(--board-height) - 8.8rem) / 2;
 }
 .lesson-row + .lesson-row { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
-.unknown { border: 2px dashed var(--muted); background: none; font-size: 1.75rem; }
+.unknown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--muted);
+  background: none;
+  color: inherit;
+  font-size: 1.75rem;
+}
 .ruled-out { opacity: 0.3; }
 
 #tutorial_panel { grid-area: actions; margin-top: 0.75rem; font-size: 0.95rem; }
 #tutorial_table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 #tutorial_table :is(th, td) { padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; }
 #tutorial_table th { color: var(--muted); font-weight: normal; }
-#tutorial_table tbody th { text-transform: capitalize; }
 #tutorial_table td:last-child { font-weight: 600; }
 #tutorial_feedback { min-height: 1.4em; margin: 0.4rem 0; }
 #tutorial_buttons { display: grid; min-height: 2.6rem; }
 #tutorial_dots { grid-area: dots; display: flex; gap: 0.4rem; }
 #tutorial_dots span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
+
+#word_list { grid-area: word_list; margin-top: 0.75rem; font-size: 0.9rem; }
+#word_list summary { color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; }
+:is(th, td) { padding: 0.25rem 0.4rem 0.25rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+#word_list_content table, .word-list table { margin-top: 0.4rem; }
+:is(#word_list_content, .word-list) :is(th, td) { overflow-wrap: break-word; }
+:is(#word_list_content, .word-list) td span { font-weight: 600; }
+:is(#word_list_content, .word-list) small { display: block; color: var(--muted); }
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+/* What is on the cards: a row for each feature. */
+.key {
+  display: grid;
+  grid-template-columns: 5rem repeat(var(--values), minmax(0, 6rem));
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.key figure { margin: 0; font-size: 0.85rem; text-align: center; }
 
 dialog {
   max-width: min(30rem, 100vw - 2rem);
@@ -383,7 +433,7 @@ dialog form { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top:
   h1 { font-size: 1.25rem; }
   .site-name { display: inline; }
 
-  main {
+  #game main {
     grid-template:
       'board modes' auto
       'board options' auto
@@ -391,6 +441,7 @@ dialog form { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top:
       'board actions' auto
       'board score' auto
       'board last_answer' 1fr
+      'word_list .' auto
       / max-content var(--panel);
     column-gap: var(--panel-gap);
   }
@@ -415,7 +466,7 @@ dialog form { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top:
     padding-top: 1rem;
     border-top: 1px solid var(--line);
   }
-  #last_answer { margin-top: 1.25rem; }
+  :is(#last_answer, #word_list) { margin-top: 1.25rem; }
 
   #tutorial_intro { grid-template: 'title' 'prompt' 'dots' / 1fr; margin: 1.25rem 0; }
   #tutorial_title { font-size: 1.75rem; }
@@ -431,4 +482,87 @@ dialog form { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top:
 @media (forced-colors: active) {
   .card[aria-pressed='true'], #modes label:has(:checked), .switch:checked { outline: 3px solid Highlight; }
   :is(#pips, #tutorial_dots) .filled { background: CanvasText; forced-color-adjust: none; }
+}
+
+/* --- What is drawn on the cards --- */
+
+.shapes { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%; width: 100%; height: 100%; }
+.shapes svg { width: 72%; height: auto; overflow: visible; }
+.shapes path { stroke-width: 2; stroke-linejoin: round; }
+.shapes.red path { stroke: var(--red); fill: var(--red); }
+.shapes.green path { stroke: var(--green); fill: var(--green); }
+.shapes.purple path { stroke: var(--purple); fill: var(--purple); }
+.shapes.red.striped path { fill: url('#red-stripes'); }
+.shapes.green.striped path { fill: url('#green-stripes'); }
+.shapes.purple.striped path { fill: url('#purple-stripes'); }
+.shapes.open path { fill: none; }
+
+.patterns { position: absolute; width: 0; height: 0; }
+.patterns path { stroke-width: 1.5; }
+#red-stripes path { stroke: var(--red); }
+#green-stripes path { stroke: var(--green); }
+#purple-stripes path { stroke: var(--purple); }
+
+/* Marks that tell colors apart without color. */
+.bars { display: inline-flex; gap: 0.2em; }
+.bars i { width: 0.75em; height: 0.24em; border-radius: 0.1em; background: currentcolor; }
+.face > .bars { position: absolute; top: 4cqw; left: 5cqw; font-size: 13cqw; }
+
+.clash { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 7cqw 0; line-height: 1.2; }
+.clash.at-center { justify-content: center; }
+.clash.at-bottom { justify-content: flex-end; }
+.clash > :first-child { font-size: var(--size); font-weight: 800; white-space: nowrap; }
+.clash .bars { margin-top: 2cqw; font-size: 14cqw; }
+.clash small { position: absolute; bottom: 3cqw; left: 6cqw; color: #c9cad3; font-size: 10cqw; }
+.clash.at-bottom small { top: 3cqw; bottom: auto; }
+
+.word { display: flex; flex-direction: column; align-items: center; gap: 2cqw; }
+.word b { font: 700 23cqw/1.1 ui-monospace, Menlo, Consolas, monospace; }
+.word i { color: #55565f; font: italic 13cqw/1.1 Georgia, serif; }
+.card-row .word b { font-size: 26cqw; }
+.card-row .word i { font-size: 19cqw; }
+
+.monster .line { stroke: #1c1c22; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.monster path.line:not([fill]) { fill: none; }
+.monster .arm { fill: none; stroke: #1c1c22; stroke-width: 5; stroke-linecap: round; }
+.monster .dot { fill: #1c1c22; }
+
+.mystery { display: flex; flex-direction: column; align-items: center; font-size: 15cqw; line-height: 1.1; }
+.mystery b { font-size: 42cqw; line-height: 1; }
+.notes { fill: #234f86; }
+.notes .hollow { fill: none; stroke: #234f86; stroke-width: 3; }
+.notes .staff { fill: none; stroke: #c9c6bd; stroke-width: 1.5; }
+
+.signal .plate { fill: var(--ink); stroke: #1c1c22; stroke-width: 2; }
+.signal .arrow { fill: var(--arrow); }
+.signal circle { fill: #1c1c22; }
+
+/* --- The page for making a deck --- */
+
+.page { width: 100%; max-width: 56rem; margin: 0 auto; }
+.page h1 { margin: 0.4rem 0; font-size: 1.5rem; }
+.page h2 { font-size: 1.15rem; }
+.page p { margin: 0.5rem 0; }
+.page a { color: var(--accent); }
+.page .quiet { color: var(--muted); }
+.page .problem { font-weight: 600; }
+.page :is(button, .button) {
+  display: inline-block;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--text);
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.page .button { background: var(--text); color: var(--bg); }
+.maker { display: grid; gap: 1.5rem; }
+.maker fieldset { min-width: 0; margin: 0.75rem 0 0; padding: 0.75rem 0 0; border: 0; border-top: 1px solid var(--line); }
+.maker legend { float: left; width: 100%; padding: 0; font-weight: 600; }
+.maker .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; clear: both; margin-top: 0.4rem; }
+.maker textarea { width: 100%; }
+.samples { display: grid; grid-template-columns: repeat(4, minmax(0, 6rem)); gap: 0.5rem; margin: 0.75rem 0; }
+@media (min-width: 48rem) {
+  .maker { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 2.5rem; }
 }

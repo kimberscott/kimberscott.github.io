@@ -1,17 +1,11 @@
-// Draws cards, and explains why cards are or aren't an answer.
-import { compareCards, completeTrio, pairUp } from './rules.js';
+// Draws cards, and rows of cards with explanations.
+import { explainAnswer } from './explain.js';
 
-const SHAPE_PATHS = {
-  oval: 'M13 0H41A13 13 0 0 1 41 26H13A13 13 0 0 1 13 0Z',
-  diamond: 'M0 13L27 0L54 13L27 26Z',
-  squiggle:
-    'M6 3.4C16 -8.1 38 14.9 48 3.4C53 -2.4 58 11.1 48 22.6C38 34.1 16 11.1 6 22.6C1 28.4 -4 14.9 6 3.4Z',
-};
-
-export const ATTRIBUTE_NAMES = { number: 'number', color: 'color', texture: 'shading', shape: 'shape' };
-
-export const createElement = (tag, properties) =>
-  Object.assign(document.createElement(tag), properties);
+export function createElement(tag, properties = {}, ...children) {
+  const element = Object.assign(document.createElement(tag), properties);
+  element.append(...children);
+  return element;
+}
 
 export const countOf = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -29,131 +23,111 @@ export function drawMarks(element, filledCount, total) {
   );
 }
 
-export function drawCard(element, card) {
-  const { number, color, texture, shape } = card;
-  element.className = `card ${color} ${texture}`;
-  element.ariaLabel = describe(card);
-  element.innerHTML = `
-    <svg viewBox="-1 -1 56 28" aria-hidden="true"><path d="${SHAPE_PATHS[shape]}" /></svg>
-  `.repeat(number);
+/** Draws the face of a card. `options` can turn on color bars, and notes for cards with sound. */
+export function drawCard(element, built, card, options = {}) {
+  const { deck } = built;
+  element.classList.add('card');
+  element.classList.toggle('dark', Boolean(deck.isDark));
+  element.innerHTML = `<span class="face" aria-hidden="true">${deck.draw(card, { built, ...options })}</span>`;
+  element.ariaLabel = built.describe(card);
 }
 
-export function describe({ number, color, texture, shape }) {
-  return countOf(number, `${texture} ${color} ${shape}`);
-}
-
-export function drawStatic(card) {
+/** A card that is only to be looked at. */
+export function drawStatic(built, card, options) {
   const element = createElement('div', { role: 'img' });
-  drawCard(element, card);
+  drawCard(element, built, card, { notes: true, ...options });
+  element.style.setProperty('--ratio', built.deck.shape);
   return element;
 }
 
-function drawMissing(card, label) {
-  const element = drawStatic(card);
-  element.classList.add('missing');
-  element.ariaLabel = `${label} ${describe(card)}`;
-  return element;
-}
-
-function cardRow(...contents) {
-  const row = createElement('div', { className: 'card-row' });
-  row.append(...contents);
-  return row;
-}
-
-const arrow = (text) => createElement('span', { ariaHidden: 'true', textContent: text });
-
-const paragraph = (textContent) => createElement('p', { textContent });
-
-/** Joins words as in "color", "color and shape" or "number, color and shape". */
-export const listWords = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
-
-const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
-
-/** Elements that show an attempted answer and say what makes it right or wrong. */
-export function explainAnswer(goal, cards) {
-  return goal === 'trio' ? explainTrio(cards) : explainBridge(cards);
-}
-
-// How to say what cards have, for one card, for two, and after "must".
-const VERBS = {
-  number: ['has', 'have', 'have'],
-  color: ['is', 'are', 'be'],
-  texture: ['is', 'are', 'be'],
-  shape: ['shows', 'show', 'show'],
-};
+export const drawListenButton = (built, card) =>
+  createElement('button', {
+    className: 'listen',
+    ariaLabel: `Listen: ${built.describe(card)}`,
+    onclick: () => built.deck.play(card),
+  }, '▶');
 
 /**
- * Says what a third card needs in one attribute to make a trio with two cards, as text and elements.
- * For example, "One is red and one is green, so the third must be purple."
+ * A card to pick. That is a button or, for cards with sound, a box with a button and a listen
+ * button below it.
  */
-export function explainThird(name, first, second) {
-  const [one, both, must] = VERBS[name];
-  const value = (card) => (name === 'shape' ? `${card.shape}s` : String(card[name]));
-  const isSame = first[name] === second[name];
-  const reason = isSame
-    ? `Both ${both} ${value(first)}`
-    : `One ${one} ${value(first)} and one ${one} ${value(second)}`;
+export function drawPickable(built, card, options, onPick) {
+  const button = createElement('button', {
+    onclick() {
+      built.deck.play?.(card);
+      onPick(card);
+    },
+  });
+  drawCard(button, built, card, options);
+  if (!built.deck.hasSound) return button;
+  return createElement('div', {}, button, drawListenButton(built, card));
+}
+
+/** The part of drawPickable()'s element that picks the card. */
+export const pickButton = (item) => (item.matches('.card') ? item : item.querySelector('.card'));
+
+/** Labels a pickable card by its number, if its deck has sound and the notes are hidden. */
+export function labelPickable(built, item, card, index, { notes }, suffix = '') {
+  const isHidden = built.deck.hasSound && !notes;
+  const button = pickButton(item);
+  button.ariaLabel = `${isHidden ? `Tune ${index + 1}` : built.describe(card)}${suffix}`;
+  if (isHidden) button.querySelector('.number').textContent = index + 1;
+  if (built.deck.hasSound) item.querySelector('.listen').ariaLabel = `Listen to tune ${index + 1}`;
+}
+
+/** Elements that show an attempted answer and say what makes it right or wrong. */
+export function drawExplanation(built, goal, cards, options) {
+  const { text, rows } = explainAnswer(built, goal, cards);
+  const arrow = (symbol) => createElement('span', { ariaHidden: 'true' }, symbol);
+  const drawn = rows.map(({ cards: [first, second, ...rest], needed }) => {
+    const draw = (card) => drawStatic(built, card, options);
+    const row = createElement('div', { className: 'card-row' }, draw(first), draw(second));
+    if (needed) {
+      const missing = draw(needed);
+      missing.classList.add('missing');
+      missing.ariaLabel = `${rows.length === 1 ? 'both pairs need' : 'this pair needs'} ${built.describe(needed)}`;
+      row.append(arrow('→'), missing, ...(rest.length ? [arrow('←')] : []));
+    }
+    row.append(...rest.map(draw));
+    return row;
+  });
   return [
-    `${reason}, so the third must ${must} `,
-    createElement('strong', { textContent: value(completeTrio(first, second)) }),
-    isSame ? ' too.' : '.',
+    ...(drawn.length > 1 ? [createElement('div', { className: 'pairings' }, ...drawn)] : drawn),
+    createElement('p', {}, text),
   ];
 }
 
-function explainTrio(cards) {
-  const comparison = compareCards(cards);
-  const named = (count) =>
-    comparison.filter(({ values }) => values.size === count).map(({ name }) => ATTRIBUTE_NAMES[name]);
-  const mismatches = comparison.filter(({ values }) => values.size === 2);
-
-  const text = mismatches.length
-    ? ['Not a trio.', ...mismatches.map(({ name, values }) => describeMismatch(name, values))]
-    : [
-        'A trio.',
-        named(1).length ? `Same ${listWords(named(1))}.` : '',
-        named(3).length ? `Different ${listWords(named(3))}.` : '',
-      ];
-  return [cardRow(...cards.map(drawStatic)), paragraph(text.filter(Boolean).join(' '))];
+/** A row for each feature, showing its values with the other features held still. */
+export function drawKey(built, options) {
+  const key = createElement('div', { className: 'key' });
+  built.varying.forEach(({ name, values }, row) => {
+    key.append(createElement('strong', {}, name));
+    values.forEach((value, i) => {
+      const card = built.cardFor(built.varying.map((_, n) => (n === row ? i : 0)));
+      const figure = createElement('figure', {}, drawStatic(built, card, options), value.label);
+      if (built.deck.hasSound) figure.append(drawListenButton(built, card));
+      key.append(figure);
+    });
+    key.style.setProperty('--values', values.length);
+  });
+  return key;
 }
 
-/** For example, "Color: two red, one green." `values` maps each value to how many cards have it. */
-function describeMismatch(name, values) {
-  const [[pair], [odd]] = [...values].sort(([, a], [, b]) => b - a);
-  const phrases = {
-    number: `two with ${pair}, one with ${odd}`,
-    shape: `two ${pair}s, one ${odd}`,
-  };
-  return `${capitalize(ATTRIBUTE_NAMES[name])}: ${phrases[name] ?? `two ${pair}, one ${odd}`}.`;
-}
+/** Four different-looking cards or so, for the page where players make their own deck. */
+export const drawSamples = (built, cards) =>
+  createElement('div', { className: 'samples' }, ...cards.map((card) => drawStatic(built, card)));
 
-/** Shows two pairs of cards, and the card or cards that would complete a trio with each. */
-function explainBridge(cards) {
-  const { pairs: [pair, otherPair], missing: [card, otherCard], mismatches } = pairUp(cards);
-
-  if (mismatches.length === 0) {
-    return [
-      cardRow(
-        ...pair.map(drawStatic),
-        arrow('→'),
-        drawMissing(card, 'both pairs need'),
-        arrow('←'),
-        ...otherPair.map(drawStatic)
-      ),
-      paragraph('Both pairs need the same third card.'),
-    ];
-  }
-
-  const pairings = createElement('div', { className: 'pairings' });
-  pairings.append(
-    cardRow(...pair.map(drawStatic), arrow('→'), drawMissing(card, 'this pair needs')),
-    cardRow(...otherPair.map(drawStatic), arrow('→'), drawMissing(otherCard, 'this pair needs'))
-  );
-  const names = mismatches.map((name) => ATTRIBUTE_NAMES[name]);
-  return [
-    pairings,
-    paragraph(
-      `Not a bridge. Even in the closest pairing, the pairs need third cards with different ${listWords(names)}.`
-    ),
-  ];
+/** The words that a deck uses, as a table. */
+export function drawWordList(built) {
+  const { columns, rows } = built.deck.wordList(built);
+  const heading = (scope, ...contents) => createElement('th', { scope }, ...contents);
+  return createElement('table', {},
+    createElement('thead', {}, createElement('tr', {}, createElement('td'), ...columns.map((name) => heading('col', name)))),
+    createElement('tbody', {}, ...rows.map(({ label, ink, words }) => {
+      const swatch = createElement('span', { className: 'swatch' });
+      swatch.style.background = ink;
+      return createElement('tr', {}, heading('row', swatch, label), ...words.map(({ text, romanized, tag, direction }) =>
+        createElement('td', {}, createElement('span', { lang: tag, dir: direction }, text),
+          ...(romanized ? [createElement('small', {}, romanized)] : []))));
+    })));
 }

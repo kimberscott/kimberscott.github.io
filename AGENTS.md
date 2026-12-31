@@ -9,9 +9,10 @@ Use the Node version in `.nvmrc` (`nvm use`); the machine default may be much ol
 - `npm ci`: install
 - `npm run dev`: preview at http://localhost:4321
 - `npm run check`: type-check
+- `npm test`: test the games (their tests are in `tools/`)
 - `npm run build`: build to `dist/`
 
-Before calling a change done, run `check` and `build`.
+Before calling a change done, run `check`, `test` and `build`.
 
 ## Where things live
 

@@ -1,39 +1,26 @@
-import { SHAKE_MS, buttonFor, clearBoard, layOut, shake } from './board.js';
-import { countOf, describe, drawMarks, explainAnswer, setText } from './cards.js';
-import { GOALS, createDeck, findAnswer, findOpening, shuffle } from './rules.js';
+import { SHAKE_MS, clearBoard, itemFor, layOut, shake } from './board.js';
+import {
+  countOf, createElement, drawCard, drawExplanation, drawMarks, drawPickable, drawWordList, labelPickable,
+  pickButton, setText,
+} from './cards.js';
+import { buildDeck, cleanChoices, fromQuery, toQuery } from './deck.js';
+import { DECKS, DECK_GROUPS } from './decks/index.js';
+import { listWords, nameOf } from './explain.js';
+import { createRound } from './round.js';
+import { GOALS, findAnswer } from './rules.js';
+import { chooseBoard, seeded, shuffle } from './stats.js';
 import { Stopwatch } from './stopwatch.js';
-import { onTutorialExit, openTutorial } from './tutorial.js';
+import { onTutorialExit, openTutorial, redrawTutorial } from './tutorial.js';
 
-const ROWS = 3;
-const STARTING_CARDS = 12;
-const CARDS_PER_DEAL = 3;
 const TIMEOUT_MS = 2500;
+
+const MODE_NAMES = { trio: 'Trio', bridge: 'Bridge', quartet: 'Quartet' };
 
 // By the number of cards that would be dealt.
 const DEAL_LABELS = ['No more cards!', 'One more!', 'Two more!', 'Three more!'];
 
 const PAUSE_ICON = 'M8 5v14M16 5v14';
 const RESUME_ICON = 'M8 5v14l11-7z';
-
-// The examples in the rules, by the name in their `data-example`.
-const EXAMPLES = {
-  trio: [
-    { number: 1, color: 'red', texture: 'striped', shape: 'oval' },
-    { number: 2, color: 'green', texture: 'striped', shape: 'oval' },
-    { number: 3, color: 'purple', texture: 'striped', shape: 'oval' },
-  ],
-  notTrio: [
-    { number: 2, color: 'red', texture: 'solid', shape: 'diamond' },
-    { number: 2, color: 'red', texture: 'solid', shape: 'squiggle' },
-    { number: 2, color: 'green', texture: 'solid', shape: 'oval' },
-  ],
-  bridge: [
-    { number: 1, color: 'red', texture: 'solid', shape: 'oval' },
-    { number: 2, color: 'red', texture: 'solid', shape: 'oval' },
-    { number: 3, color: 'red', texture: 'striped', shape: 'oval' },
-    { number: 3, color: 'red', texture: 'open', shape: 'oval' },
-  ],
-};
 
 const play = document.querySelector('#play');
 const tutorial = document.querySelector('#tutorial');
@@ -45,51 +32,95 @@ const goalText = document.querySelector('#goal');
 const progress = document.querySelector('#progress');
 const pips = document.querySelector('#pips');
 const picked = document.querySelector('#picked');
-const counts = {
-  trio: document.querySelector('#trio_count'),
-  bridge: document.querySelector('#bridge_count'),
-};
-const hintCount = document.querySelector('#hint_count');
-const missCount = document.querySelector('#miss_count');
+const score = document.querySelector('#score');
 const hintButton = document.querySelector('#hint');
 const dealButton = document.querySelector('#deal_more');
 const message = document.querySelector('#message');
 const lastAnswer = document.querySelector('#last_answer');
 const lastAnswerTitle = document.querySelector('#last_answer_title');
 const lastAnswerContent = document.querySelector('#last_answer_content');
+const wordList = document.querySelector('#word_list');
+const wordListContent = document.querySelector('#word_list_content');
+const deckMenu = document.querySelector('#deck_menu');
+const makeOwnLink = document.querySelector('#make_own');
+const sizeMenu = document.querySelector('#size_menu');
+const barsToggle = document.querySelector('#bars_toggle');
+const notesToggle = document.querySelector('#notes_toggle');
 const timerToggle = document.querySelector('#timer_toggle');
 const clock = document.querySelector('#clock');
 const time = document.querySelector('#time');
 const pauseButton = document.querySelector('#pause');
 const rules = document.querySelector('#rules');
 const rulesTitle = document.querySelector('#rules_title');
+const examples = document.querySelector('#examples');
+const startTutorialButton = document.querySelector('#start_tutorial');
 
+let built;
+// How many cards to start with for each goal, unless the player has chosen.
+let suggestedSizes;
 // What the player is looking for: a key of GOALS.
 let mode = 'trio';
 // The game waits while the tutorial is open.
 let inTutorial = false;
-let deck;
-// Cards on the board, column by column. Empty slots are null.
-let slots;
-// The indexes of the cards that guided mode picked, which stay selected until they are used.
-let given;
-let selected;
-// The answer that hints are revealing, and the indexes revealed so far. The answer is null if the
-// player has been told that there isn't one. No hint has been given if `hint` itself is null.
-let hint;
-let found;
-let hints;
-let misses;
-let over;
-let note;
-// The answer to explain, as { title, cards }, or null.
-let explained;
+let round;
 // Set after a wrong answer, while the player has to wait.
 let timeout;
 // Whether the timeout has got as far as hiding the cards.
 let hidden;
 let paused;
 const stopwatch = new Stopwatch();
+
+const drawingOptions = () => ({ bars: barsToggle.checked, notes: notesToggle.checked });
+
+function useDeck(deck, choices) {
+  const newBuilt = buildDeck(deck, choices);
+  // Only a hand-written address can ask for a deck with nothing to find.
+  built = newBuilt.goals.length ? newBuilt : buildDeck(deck);
+  suggestedSizes = Object.fromEntries(built.goals.map((goal) => [
+    goal,
+    built.isCustom || !deck.startingCards ? chooseBoard(built.cards, goal, 500).size : deck.startingCards,
+  ]));
+  if (!built.goals.includes(mode)) [mode] = built.goals;
+
+  document.title = deck === DECKS[0] && !built.isCustom ? 'Trio game' : `${deck.name} · Trio game`;
+  history.replaceState(null, '', built.isCustom || deck !== DECKS[0] ? `?${toQuery(deck, built.choices)}` : location.pathname);
+  makeOwnLink.href = `custom.html?${toQuery(deck, built.choices)}`;
+  barsToggle.parentElement.hidden = !deck.hasColor;
+  notesToggle.parentElement.hidden = !deck.hasSound;
+  wordList.hidden = !deck.wordList;
+  if (deck.wordList) wordListContent.replaceChildren(drawWordList(built));
+
+  renderDeckMenu();
+  renderModes();
+  sizeMenu.replaceChildren(
+    new Option('Suggested', ''),
+    ...[6, 9, 12, 15, 18, 21, 24, 27].filter((size) => size <= built.cards.length).map((size) => new Option(size))
+  );
+  startGame();
+}
+
+function renderDeckMenu() {
+  deckMenu.replaceChildren(
+    ...Object.entries(DECK_GROUPS).map(([label, decks]) =>
+      createElement('optgroup', { label }, ...decks.map(({ id, name }) => new Option(name, id)))
+    )
+  );
+  if (built.isCustom) deckMenu.prepend(new Option(`${built.deck.name} (your own)`, 'own'));
+  deckMenu.value = built.isCustom ? 'own' : built.deck.id;
+}
+
+function renderModes() {
+  modes.replaceChildren(...built.goals.map((value) =>
+    createElement('label', {},
+      createElement('input', { type: 'radio', name: 'mode', value, autocomplete: 'off' }), MODE_NAMES[value])
+  ));
+}
+
+/** How many cards to start with for each goal. */
+function boardSizes() {
+  const size = Number(sizeMenu.value);
+  return size ? Object.fromEntries(built.goals.map((goal) => [goal, size])) : suggestedSizes;
+}
 
 function startGame() {
   clearTimeout(timeout);
@@ -98,19 +129,15 @@ function startGame() {
   paused = false;
   inTutorial = false;
   stopwatch.reset();
-  clearBoard();
-  deck = shuffle(createDeck());
-  slots = deck.splice(0, STARTING_CARDS);
-  found = { trio: 0, bridge: 0 };
-  hints = 0;
-  misses = 0;
-  startMode();
+  clearBoard(built.deck);
+  round = createRound(built, { goal: mode, boards: boardSizes(), isGuided: guidedToggle.checked });
+  render();
 }
 
 function showTutorial() {
   inTutorial = true;
   render();
-  openTutorial();
+  openTutorial(built, drawingOptions);
 }
 
 function closeTutorial() {
@@ -121,138 +148,49 @@ function closeTutorial() {
 
 /** Starts looking for the mode's goal, on whatever board is showing. */
 function startMode() {
-  explained = null;
-  note = startRound();
+  // Modes can suggest different numbers of cards, so deal again if nothing has happened yet.
+  if (round.isUntouched() && Math.min(boardSizes()[mode], built.cards.length) !== round.slots.length) {
+    startGame();
+    return;
+  }
+  round.setGoal(mode);
   render();
 }
 
-/** Starts looking for the next answer. Returns a message for the player, which can be empty. */
-function startRound() {
-  given = guidedToggle.checked ? findOpening(slots, mode) : [];
-  selected = new Set(given);
-  hint = null;
-  return checkBoard();
-}
-
-/** Ends the game if there is nothing left to find. Returns a message, which can be empty. */
-function checkBoard() {
-  over = deck.length === 0 && !findAnswer(slots, mode);
-  if (over) return `Game over: no ${mode}s left!`;
-  return needsOpening() ? noAnswerNote() : '';
-}
-
-/** Whether guided mode is on, but had no answer on the board to pick cards from. */
-const needsOpening = () => guidedToggle.checked && given.length === 0;
-
-const noAnswerNote = () => `There's no ${mode} on the board. Deal more cards!`;
-
-function toggleCard(index) {
-  if (given.includes(index)) return;
-  if (!selected.delete(index)) selected.add(index);
-  if (selected.size === GOALS[mode].size) checkAnswer();
-  render();
-}
-
-function checkAnswer() {
-  const chosen = [...selected];
-  const cards = chosen.map((i) => slots[i]);
-  explained = { title: 'Last answer', cards };
-
-  if (GOALS[mode].isAnswer(cards)) {
-    found[mode]++;
-    replaceCards(chosen);
-    note = `${mode === 'trio' ? 'Trio!' : 'Bridge!'} ${startRound()}`.trim();
-  } else {
-    misses++;
-    note = `Timeout: that's not a ${mode}!`;
-    shake(cards);
+function choose(card) {
+  if (timeout !== undefined || paused || round.over) return;
+  if (round.toggle(round.slots.indexOf(card)) === 'miss') {
+    shake(round.explained.cards);
     timeout = setTimeout(hideCards, SHAKE_MS);
   }
+  render();
 }
 
 function hideCards() {
-  selected = new Set(given);
+  round.clearGuess();
   hidden = true;
   timeout = setTimeout(() => {
     timeout = undefined;
     hidden = false;
-    note = checkBoard();
+    round.resume();
     render();
   }, TIMEOUT_MS);
   render();
 }
 
-function replaceCards(indexes) {
-  for (const i of indexes) slots[i] = null;
-
-  // Close gaps with cards from any columns past the starting size that are no longer needed, then
-  // deal only as many cards as it takes to get back to the starting size.
-  const cardCount = slots.filter(Boolean).length;
-  const columns = Math.ceil(Math.max(cardCount, STARTING_CARDS) / ROWS);
-  const replacements = [
-    ...slots.splice(columns * ROWS).filter(Boolean),
-    ...deck.splice(0, Math.max(0, STARTING_CARDS - cardCount)),
-  ];
-  fillGaps(replacements);
-}
-
-/** Moves cards from the front of `cards` into empty slots, as far as they go. */
-function fillGaps(cards) {
-  slots = slots.map((card) => card ?? cards.shift() ?? null);
-}
-
-function dealMore() {
-  const cards = deck.splice(0, CARDS_PER_DEAL);
-  fillGaps(cards);
-  slots.push(...cards);
-  while (slots.length % ROWS !== 0) slots.push(null);
-  if (!hint?.answer) hint = null;
-  note = needsOpening() ? startRound() : checkBoard();
-  render();
-}
-
-/** Reveals one more card of an answer, building on the player's selection if possible. */
-function giveHint() {
-  if (!hint) {
-    const answer = findAnswer(slots, mode, [...selected]) ?? findAnswer(slots, mode, given);
-    hint = { answer, revealed: new Set() };
-    if (!answer) hints++;
-  }
-
-  const { answer, revealed } = hint;
-  if (!answer) {
-    note = noAnswerNote();
-  } else {
-    if (revealed.size < answer.length) {
-      hints++;
-      for (const i of answer) if (selected.has(i)) revealed.add(i);
-      const next = answer.find((i) => !revealed.has(i));
-      if (next !== undefined) revealed.add(next);
-    }
-    if (revealed.size < answer.length) {
-      note = `Hint: ${revealed.size} of the ${answer.length} cards in a ${mode}.`;
-    } else {
-      note = `Hint: here's a whole ${mode}.`;
-      explained = { title: 'Hint', cards: answer.map((i) => slots[i]) };
-    }
-  }
-  render();
-}
-
 function render() {
+  const { slots, given, selected, hint, over, note, explained, pile, found } = round;
   const blocked = timeout !== undefined || paused;
 
   play.hidden = inTutorial;
   tutorial.hidden = !inTutorial;
-  modes.hidden = inTutorial;
+  // A deck with only one thing to look for has nothing to choose.
+  modes.hidden = inTutorial || built.goals.length === 1;
+  modes.querySelector(`[value=${mode}]`).checked = true;
   setText(howToPlayButton, `How to play ${mode}`);
 
-  layOut(slots, ROWS, (card) => {
-    if (timeout === undefined && !paused && !over) toggleCard(slots.indexOf(card));
-  });
-  slots.forEach((card, i) => {
-    if (card) renderState(card, selected.has(i), Boolean(hint?.revealed.has(i)));
-  });
+  layOut(slots, (card) => drawPickable(built, card, drawingOptions(), choose));
+  slots.forEach((card, i) => renderState(card, i, selected.has(i), Boolean(hint?.revealed.has(i))));
   board.classList.toggle('blank', hidden || paused);
   board.inert = paused;
 
@@ -263,21 +201,26 @@ function render() {
   lastAnswer.hidden = !explained;
   if (explained) {
     setText(lastAnswerTitle, explained.title);
-    lastAnswerContent.replaceChildren(...explainAnswer(mode, explained.cards));
+    lastAnswerContent.replaceChildren(
+      ...drawExplanation(built, explained.goal, explained.cards, { bars: barsToggle.checked })
+    );
   }
 
-  for (const [name, output] of Object.entries(counts)) {
-    setText(output, countOf(found[name], name));
-    output.hidden = name !== mode && found[name] === 0;
-  }
-  setText(hintCount, countOf(hints, 'hint'));
-  setText(missCount, countOf(misses, 'miss', 'misses'));
+  score.replaceChildren(
+    ...[
+      ...built.goals
+        .filter((name) => name === mode || found[name] > 0)
+        .map((name) => countOf(found[name], name)),
+      countOf(round.hints, 'hint'),
+      countOf(round.misses, 'miss', 'misses'),
+    ].map((text) => createElement('span', {}, text))
+  );
 
   modes.disabled = blocked;
   guidedToggle.disabled = blocked;
   hintButton.disabled = blocked || over;
-  dealButton.disabled = blocked || deck.length === 0;
-  dealButton.textContent = DEAL_LABELS[Math.min(CARDS_PER_DEAL, deck.length)];
+  dealButton.disabled = blocked || pile.length === 0;
+  dealButton.textContent = DEAL_LABELS[Math.min(3, pile.length)];
 
   const timed = timerToggle.checked;
   stopwatch.running = timed && !paused && !over && !inTutorial;
@@ -290,38 +233,99 @@ function render() {
 
 const renderTime = () => setText(time, String(stopwatch));
 
-function renderState(card, isSelected, isHinted) {
-  const button = buttonFor(card);
-  button.ariaPressed = isSelected;
-  button.classList.toggle('hinted', isHinted);
-  button.ariaLabel = `${describe(card)}${isHinted ? ' (hint)' : ''}`;
+function renderState(card, index, isSelected, isHinted) {
+  const item = itemFor(card);
+  pickButton(item).ariaPressed = isSelected;
+  pickButton(item).classList.toggle('hinted', isHinted);
+  labelPickable(built, item, card, index, drawingOptions(), isHinted ? ' (hint)' : '');
 }
 
 function renderProgress() {
   const { size } = GOALS[mode];
-  progress.hidden = over;
-  setText(picked, `${selected.size} of ${size} picked`);
-  drawMarks(pips, selected.size, size);
+  progress.hidden = round.over;
+  setText(picked, `${round.selected.size} of ${size} picked`);
+  drawMarks(pips, round.selected.size, size);
+}
+
+/** Draws every card again, after a change to how they look. */
+function redraw() {
+  for (const card of round.slots) drawCard(pickButton(itemFor(card)), built, card, drawingOptions());
+  render();
+  if (inTutorial) redrawTutorial();
+}
+
+/** Fills in the rules for what the player is looking for, with examples from the deck. */
+function renderRules() {
+  setText(rulesTitle, `How to play ${mode}`);
+  for (const part of rules.querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== mode;
+  const features = listWords(built.varying.map(nameOf));
+  for (const list of rules.querySelectorAll('.features')) list.textContent = features;
+  examples.replaceChildren(...[exampleOf(mode), nearMissOf(mode)].filter(Boolean).map((cards) =>
+    createElement('div', { className: 'example' },
+      ...drawExplanation(built, mode, cards, { bars: barsToggle.checked }))
+  ));
+  // The tutorial teaches the first thing there is to find, which the others build on.
+  startTutorialButton.hidden = mode !== built.goals[0];
+}
+
+/** The cards with codes that start with these numbers and end in zeros, if the deck has them all. */
+function cardsStarting(...starts) {
+  const cards = starts.map((start) => built.cardFor(built.varying.map((_, i) => start[i] ?? 0)));
+  return cards.some((card) => card.isMissing) ? null : cards;
+}
+
+function exampleOf(goal) {
+  const simple = {
+    trio: [[0], [1], [2]],
+    // Two pairs that differ in one feature each.
+    bridge: [[0, 0], [1, 0], [2, 1], [2, 2]],
+    quartet: [[0, 0], [1, 0], [2, 1], [3, 1]],
+  };
+  const cards = shuffle(built.cards, seeded(5));
+  return cardsStarting(...simple[goal]) ?? findAnswer(cards, goal).map((i) => cards[i]);
+}
+
+/** Cards that would be an answer but for one feature, or null for a goal that isn't about features. */
+function nearMissOf(goal) {
+  if (goal === 'bridge') return null;
+  const [first, second, third] = [[0, 0], [0, 1], [1, 2]];
+  const simple = goal === 'trio' ? [first, second, third] : [first, second, third, [2, 3]];
+  return cardsStarting(...simple);
 }
 
 howToPlayButton.addEventListener('click', () => {
-  setText(rulesTitle, `How to play ${mode}`);
-  for (const part of rules.querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== mode;
+  renderRules();
   rules.showModal();
 });
-document.querySelector('#start_tutorial').addEventListener('click', showTutorial);
+startTutorialButton.addEventListener('click', showTutorial);
 onTutorialExit(closeTutorial);
 document.querySelector('#restart').addEventListener('click', startGame);
-hintButton.addEventListener('click', giveHint);
-dealButton.addEventListener('click', dealMore);
+hintButton.addEventListener('click', () => {
+  round.giveHint();
+  render();
+});
+dealButton.addEventListener('click', () => {
+  round.dealMore();
+  render();
+});
 modes.addEventListener('change', (event) => {
   mode = event.target.value;
   startMode();
 });
 guidedToggle.addEventListener('change', () => {
-  note = startRound();
+  round.setGuided(guidedToggle.checked);
   render();
 });
+deckMenu.addEventListener('change', () => {
+  if (deckMenu.value === 'own') return;
+  const deck = DECKS.find(({ id }) => id === deckMenu.value);
+  const wasInTutorial = inTutorial;
+  useDeck(deck, cleanChoices(deck, {}));
+  if (wasInTutorial) showTutorial();
+});
+sizeMenu.addEventListener('change', startGame);
+barsToggle.addEventListener('change', redraw);
+notesToggle.addEventListener('change', redraw);
 timerToggle.addEventListener('change', () => {
   paused = false;
   render();
@@ -331,8 +335,6 @@ pauseButton.addEventListener('click', () => {
   render();
 });
 setInterval(renderTime, 250);
-for (const element of document.querySelectorAll('[data-example]')) {
-  const goal = element.closest('[data-mode]').dataset.mode;
-  element.append(...explainAnswer(goal, EXAMPLES[element.dataset.example]));
-}
-startGame();
+
+const { deck, choices } = fromQuery(location.search);
+useDeck(deck, choices);
